@@ -219,6 +219,19 @@ type AiCrawlerAccess = {
   created_at: string;
 };
 
+type SearchBotAccess = {
+  id: number;
+  crawl_run_id: number;
+  domain: string;
+  robots_txt_found: boolean;
+  googlebot_allowed: boolean;
+  google_extended_allowed: boolean;
+  bingbot_allowed: boolean;
+  evidence: string[];
+  recommendations: string[];
+  created_at: string;
+};
+
 type CrawlForm = {
   max_pages: number;
   max_depth: number;
@@ -322,6 +335,12 @@ async function fetchProjectAiCrawlerAccess(projectId: number) {
   return (await response.json()) as AiCrawlerAccess | null;
 }
 
+async function fetchProjectSearchBotAccess(projectId: number) {
+  const response = await fetch(`/api/projects/${projectId}/search-bot-access`);
+  if (!response.ok) throw new Error("Could not load search bot access");
+  return (await response.json()) as SearchBotAccess | null;
+}
+
 function App() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [form, setForm] = useState<ProjectForm>(emptyForm);
@@ -336,6 +355,7 @@ function App() {
   const [entityAnalyses, setEntityAnalyses] = useState<Record<number, PageEntityAnalysis[]>>({});
   const [evidenceAnalyses, setEvidenceAnalyses] = useState<Record<number, PageEvidenceAnalysis[]>>({});
   const [aiCrawlerAccess, setAiCrawlerAccess] = useState<Record<number, AiCrawlerAccess | null>>({});
+  const [searchBotAccess, setSearchBotAccess] = useState<Record<number, SearchBotAccess | null>>({});
   const [crawlingProjectId, setCrawlingProjectId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -489,6 +509,11 @@ function App() {
       items.map(async (project) => [project.id, await fetchProjectAiCrawlerAccess(project.id)] as const)
     );
     setAiCrawlerAccess(Object.fromEntries(aiCrawlerEntries));
+
+    const searchBotEntries = await Promise.all(
+      items.map(async (project) => [project.id, await fetchProjectSearchBotAccess(project.id)] as const)
+    );
+    setSearchBotAccess(Object.fromEntries(searchBotEntries));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -546,6 +571,7 @@ function App() {
       const entityAnalysis = await fetchProjectEntityAnalysis(project.id);
       const evidenceAnalysis = await fetchProjectEvidenceAnalysis(project.id);
       const aiCrawlerAccessResult = await fetchProjectAiCrawlerAccess(project.id);
+      const searchBotAccessResult = await fetchProjectSearchBotAccess(project.id);
       setCrawlRuns((current) => ({ ...current, [project.id]: [run, ...(current[project.id] ?? [])] }));
       setCrawlPages((current) => ({ ...current, [project.id]: pages }));
       setAuditFindings((current) => ({ ...current, [project.id]: findings }));
@@ -556,6 +582,7 @@ function App() {
       setEntityAnalyses((current) => ({ ...current, [project.id]: entityAnalysis }));
       setEvidenceAnalyses((current) => ({ ...current, [project.id]: evidenceAnalysis }));
       setAiCrawlerAccess((current) => ({ ...current, [project.id]: aiCrawlerAccessResult }));
+      setSearchBotAccess((current) => ({ ...current, [project.id]: searchBotAccessResult }));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not start crawl");
     } finally {
@@ -955,6 +982,28 @@ function App() {
                     </div>
                   ) : crawlRuns[project.id]?.[0] ? (
                     <p className="empty-state">No AI crawler access data for the latest crawl.</p>
+                  ) : null}
+                  {searchBotAccess[project.id] ? (
+                    <div className="search-bot-access">
+                      <div className="section-label">
+                        <strong>Search Engine Bot Access</strong>
+                        <span>{searchBotAccess[project.id]!.robots_txt_found ? "robots.txt found" : "no robots.txt"}</span>
+                      </div>
+                      <div className="search-bot-list">
+                        <span data-allowed={searchBotAccess[project.id]!.googlebot_allowed}>
+                          Googlebot {searchBotAccess[project.id]!.googlebot_allowed ? "allowed" : "blocked"}
+                        </span>
+                        <span data-allowed={searchBotAccess[project.id]!.bingbot_allowed}>
+                          Bingbot {searchBotAccess[project.id]!.bingbot_allowed ? "allowed" : "blocked"}
+                        </span>
+                        <span data-allowed={searchBotAccess[project.id]!.google_extended_allowed}>
+                          Google-Extended {searchBotAccess[project.id]!.google_extended_allowed ? "allowed" : "blocked"}
+                        </span>
+                      </div>
+                      <p>{searchBotAccess[project.id]!.recommendations[0]}</p>
+                    </div>
+                  ) : crawlRuns[project.id]?.[0] ? (
+                    <p className="empty-state">No search engine bot access data for the latest crawl.</p>
                   ) : null}
                   {crawlPages[project.id]?.length ? (
                     <div className="page-inventory">

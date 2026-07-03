@@ -214,3 +214,16 @@ class AiCrawlerAccess(BaseModel):
     evidence: list[str]
     recommendations: list[str]
     created_at: str
+
+
+class SearchBotAccess(BaseModel):
+    id: int
+    crawl_run_id: int
+    domain: str
+    robots_txt_found: bool
+    googlebot_allowed: bool
+    google_extended_allowed: bool
+    bingbot_allowed: bool
+    evidence: list[str]
+    recommendations: list[str]
+    created_at: str

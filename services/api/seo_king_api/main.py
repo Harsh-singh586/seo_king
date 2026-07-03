@@ -26,7 +26,9 @@ from .models import (
     PageFaqAnalysis,
     Project,
     ProjectCreate,
+    SearchBotAccess,
 )
+from .robots_analysis import analyze_search_bot_access, build_search_bot_findings, save_search_bot_access
 from .scoring import summarize_audit
 
 settings = get_settings()
@@ -162,6 +164,17 @@ def serialize_ai_crawler_access(row) -> AiCrawlerAccess:
     return AiCrawlerAccess(**data)
 
 
+def serialize_search_bot_access(row) -> SearchBotAccess:
+    data = row_to_dict(row)
+    data["robots_txt_found"] = bool(data["robots_txt_found"])
+    data["googlebot_allowed"] = bool(data["googlebot_allowed"])
+    data["google_extended_allowed"] = bool(data["google_extended_allowed"])
+    data["bingbot_allowed"] = bool(data["bingbot_allowed"])
+    data["evidence"] = load_json(data.pop("evidence_json"), [])
+    data["recommendations"] = load_json(data.pop("recommendations_json"), [])
+    return SearchBotAccess(**data)
+
+
 def load_page_content_analysis_rows(connection, crawl_run_id: int):
     return connection.execute(
         """
@@ -229,6 +242,13 @@ def load_ai_crawler_access_row(connection, crawl_run_id: int):
     ).fetchone()
 
 
+def load_search_bot_access_row(connection, crawl_run_id: int):
+    return connection.execute(
+        "SELECT * FROM search_bot_access WHERE crawl_run_id = ? ORDER BY id DESC LIMIT 1",
+        (crawl_run_id,),
+    ).fetchone()
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "app": settings.app_name}
@@ -287,7 +307,10 @@ def create_crawl_run(project_id: int, payload: CrawlRunCreate) -> CrawlRun:
             max_pages=payload.max_pages,
             max_depth=payload.max_depth,
         )
+        search_bot_access = analyze_search_bot_access(connection, crawl_run_id)
+        save_search_bot_access(connection, crawl_run_id, search_bot_access)
         findings = analyze_audit_findings(connection, crawl_run_id)
+        findings.extend(build_search_bot_findings(search_bot_access))
         save_audit_findings(connection, crawl_run_id, findings)
         content_analyses = analyze_page_content(connection, crawl_run_id)
         save_page_content_analysis(connection, crawl_run_id, content_analyses)
@@ -406,6 +429,16 @@ def get_crawl_ai_crawler_access(crawl_run_id: int) -> AiCrawlerAccess | None:
             raise HTTPException(status_code=404, detail="Crawl run not found")
         row = load_ai_crawler_access_row(connection, crawl_run_id)
     return serialize_ai_crawler_access(row) if row else None
+
+
+@app.get("/crawl-runs/{crawl_run_id}/search-bot-access", response_model=SearchBotAccess | None)
+def get_crawl_search_bot_access(crawl_run_id: int) -> SearchBotAccess | None:
+    with connect(settings.database_path) as connection:
+        crawl_run = connection.execute("SELECT id FROM crawl_runs WHERE id = ?", (crawl_run_id,)).fetchone()
+        if crawl_run is None:
+            raise HTTPException(status_code=404, detail="Crawl run not found")
+        row = load_search_bot_access_row(connection, crawl_run_id)
+    return serialize_search_bot_access(row) if row else None
 
 
 @app.get("/crawl-runs/{crawl_run_id}/audit-findings", response_model=list[AuditFinding])
@@ -533,3 +566,16 @@ def get_project_ai_crawler_access(project_id: int) -> AiCrawlerAccess | None:
             return None
         row = load_ai_crawler_access_row(connection, latest_run["id"])
     return serialize_ai_crawler_access(row) if row else None
+
+
+@app.get("/projects/{project_id}/search-bot-access", response_model=SearchBotAccess | None)
+def get_project_search_bot_access(project_id: int) -> SearchBotAccess | None:
+    with connect(settings.database_path) as connection:
+        project = connection.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if project is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+        latest_run = latest_crawl_run_for_project(connection, project_id)
+        if latest_run is None:
+            return None
+        row = load_search_bot_access_row(connection, latest_run["id"])
+    return serialize_search_bot_access(row) if row else None
