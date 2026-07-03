@@ -34,7 +34,7 @@ Issue types:
 | SEO-2 | Epic | Business and project intake | P0 | Done |
 | SEO-3 | Epic | Website crawler and page inventory | P0 | Done |
 | SEO-4 | Epic | Technical SEO audit engine | P1 | Done |
-| SEO-5 | Epic | Content quality, AEO, and GEO analysis | P1 | In Progress |
+| SEO-5 | Epic | Content quality, AEO, and GEO analysis | P1 | Done |
 | SEO-6 | Epic | SEO knowledge graph and visualization | P1 | Backlog |
 | SEO-7 | Epic | Opportunity planning and task queue | P1 | Backlog |
 | SEO-8 | Epic | Content brief studio | P1 | Backlog |
@@ -139,7 +139,7 @@ Evaluate whether pages are useful, answer-ready, entity-clear, and suitable for 
 | SEO-54 | Story | Score entity clarity and topical completeness | P1 | Done |
 | SEO-55 | Story | Score evidence, citations, and original proof | P1 | Done |
 | SEO-56 | Story | Check AI crawler access recommendations | P2 | Done |
-| SEO-57 | Story | Keyword and topic research from intent, entities, and questions | P1 | Ready |
+| SEO-57 | Story | Keyword and topic research from intent, entities, and questions | P1 | Done |
 
 Acceptance criteria:
 

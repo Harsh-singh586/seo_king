@@ -27,9 +27,11 @@ from .models import (
     Project,
     ProjectCreate,
     SearchBotAccess,
+    TopicResearch,
 )
 from .robots_analysis import analyze_search_bot_access, build_search_bot_findings, save_search_bot_access
 from .scoring import summarize_audit
+from .topic_research import analyze_topic_research, analyze_topic_research_for_run
 
 settings = get_settings()
 initialize_database(settings.database_path)
@@ -431,6 +433,16 @@ def get_crawl_ai_crawler_access(crawl_run_id: int) -> AiCrawlerAccess | None:
     return serialize_ai_crawler_access(row) if row else None
 
 
+@app.get("/crawl-runs/{crawl_run_id}/topic-research", response_model=TopicResearch | None)
+def get_crawl_topic_research(crawl_run_id: int) -> TopicResearch | None:
+    with connect(settings.database_path) as connection:
+        crawl_run = connection.execute("SELECT id FROM crawl_runs WHERE id = ?", (crawl_run_id,)).fetchone()
+        if crawl_run is None:
+            raise HTTPException(status_code=404, detail="Crawl run not found")
+        result = analyze_topic_research_for_run(connection, crawl_run_id)
+    return TopicResearch(**result) if result else None
+
+
 @app.get("/crawl-runs/{crawl_run_id}/search-bot-access", response_model=SearchBotAccess | None)
 def get_crawl_search_bot_access(crawl_run_id: int) -> SearchBotAccess | None:
     with connect(settings.database_path) as connection:
@@ -579,3 +591,13 @@ def get_project_search_bot_access(project_id: int) -> SearchBotAccess | None:
             return None
         row = load_search_bot_access_row(connection, latest_run["id"])
     return serialize_search_bot_access(row) if row else None
+
+
+@app.get("/projects/{project_id}/topic-research", response_model=TopicResearch | None)
+def get_project_topic_research(project_id: int) -> TopicResearch | None:
+    with connect(settings.database_path) as connection:
+        project = connection.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if project is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+        result = analyze_topic_research(connection, project_id)
+    return TopicResearch(**result) if result else None

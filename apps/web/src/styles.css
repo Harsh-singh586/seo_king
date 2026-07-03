@@ -522,6 +522,13 @@ h2 {
   padding-top: 10px;
 }
 
+.topic-research {
+  border-top: 1px solid #dfe7e9;
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+}
+
 .section-label {
   align-items: center;
   color: #5c6f76;
@@ -918,6 +925,49 @@ h2 {
 }
 
 .search-bot-access p {
+  color: #4d5f65;
+  font-size: 13px;
+  line-height: 1.35;
+  margin: 0;
+}
+
+.topic-gap-group {
+  display: grid;
+  gap: 4px;
+}
+
+.topic-gap-group strong {
+  color: #3a5056;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+.topic-gap-group ul {
+  display: grid;
+  gap: 3px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.topic-gap-group li {
+  color: #4d5f65;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.topic-gap-group li span {
+  background: #f7e8e0;
+  border-radius: 8px;
+  color: #c4511f;
+  font-size: 10px;
+  font-weight: 800;
+  margin-left: 6px;
+  padding: 2px 6px;
+  text-transform: uppercase;
+}
+
+.topic-research p {
   color: #4d5f65;
   font-size: 13px;
   line-height: 1.35;

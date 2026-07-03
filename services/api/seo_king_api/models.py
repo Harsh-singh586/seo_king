@@ -229,3 +229,31 @@ class SearchBotAccess(BaseModel):
     evidence: list[str]
     recommendations: list[str]
     created_at: str
+
+
+class ZeroCoverageTopic(BaseModel):
+    topic: str
+    topic_type: str
+    reason: str
+
+
+class TopicGap(BaseModel):
+    topic: str
+    missing_page_count: int
+    total_pages: int
+
+
+class QuestionGap(BaseModel):
+    question: str
+    missing_page_count: int
+    total_pages: int
+
+
+class TopicResearch(BaseModel):
+    project_id: int
+    crawl_run_id: int
+    zero_coverage_topics: list[ZeroCoverageTopic]
+    missing_entities: list[TopicGap]
+    missing_questions: list[QuestionGap]
+    evidence: list[str]
+    recommendations: list[str]

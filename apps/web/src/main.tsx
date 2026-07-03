@@ -232,6 +232,34 @@ type SearchBotAccess = {
   created_at: string;
 };
 
+type ZeroCoverageTopic = {
+  topic: string;
+  topic_type: string;
+  reason: string;
+};
+
+type TopicGap = {
+  topic: string;
+  missing_page_count: number;
+  total_pages: number;
+};
+
+type QuestionGap = {
+  question: string;
+  missing_page_count: number;
+  total_pages: number;
+};
+
+type TopicResearch = {
+  project_id: number;
+  crawl_run_id: number;
+  zero_coverage_topics: ZeroCoverageTopic[];
+  missing_entities: TopicGap[];
+  missing_questions: QuestionGap[];
+  evidence: string[];
+  recommendations: string[];
+};
+
 type CrawlForm = {
   max_pages: number;
   max_depth: number;
@@ -335,6 +363,12 @@ async function fetchProjectAiCrawlerAccess(projectId: number) {
   return (await response.json()) as AiCrawlerAccess | null;
 }
 
+async function fetchProjectTopicResearch(projectId: number) {
+  const response = await fetch(`/api/projects/${projectId}/topic-research`);
+  if (!response.ok) throw new Error("Could not load topic research");
+  return (await response.json()) as TopicResearch | null;
+}
+
 async function fetchProjectSearchBotAccess(projectId: number) {
   const response = await fetch(`/api/projects/${projectId}/search-bot-access`);
   if (!response.ok) throw new Error("Could not load search bot access");
@@ -356,6 +390,7 @@ function App() {
   const [evidenceAnalyses, setEvidenceAnalyses] = useState<Record<number, PageEvidenceAnalysis[]>>({});
   const [aiCrawlerAccess, setAiCrawlerAccess] = useState<Record<number, AiCrawlerAccess | null>>({});
   const [searchBotAccess, setSearchBotAccess] = useState<Record<number, SearchBotAccess | null>>({});
+  const [topicResearch, setTopicResearch] = useState<Record<number, TopicResearch | null>>({});
   const [crawlingProjectId, setCrawlingProjectId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -514,6 +549,11 @@ function App() {
       items.map(async (project) => [project.id, await fetchProjectSearchBotAccess(project.id)] as const)
     );
     setSearchBotAccess(Object.fromEntries(searchBotEntries));
+
+    const topicResearchEntries = await Promise.all(
+      items.map(async (project) => [project.id, await fetchProjectTopicResearch(project.id)] as const)
+    );
+    setTopicResearch(Object.fromEntries(topicResearchEntries));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -572,6 +612,7 @@ function App() {
       const evidenceAnalysis = await fetchProjectEvidenceAnalysis(project.id);
       const aiCrawlerAccessResult = await fetchProjectAiCrawlerAccess(project.id);
       const searchBotAccessResult = await fetchProjectSearchBotAccess(project.id);
+      const topicResearchResult = await fetchProjectTopicResearch(project.id);
       setCrawlRuns((current) => ({ ...current, [project.id]: [run, ...(current[project.id] ?? [])] }));
       setCrawlPages((current) => ({ ...current, [project.id]: pages }));
       setAuditFindings((current) => ({ ...current, [project.id]: findings }));
@@ -583,6 +624,7 @@ function App() {
       setEvidenceAnalyses((current) => ({ ...current, [project.id]: evidenceAnalysis }));
       setAiCrawlerAccess((current) => ({ ...current, [project.id]: aiCrawlerAccessResult }));
       setSearchBotAccess((current) => ({ ...current, [project.id]: searchBotAccessResult }));
+      setTopicResearch((current) => ({ ...current, [project.id]: topicResearchResult }));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not start crawl");
     } finally {
@@ -1004,6 +1046,58 @@ function App() {
                     </div>
                   ) : crawlRuns[project.id]?.[0] ? (
                     <p className="empty-state">No search engine bot access data for the latest crawl.</p>
+                  ) : null}
+                  {topicResearch[project.id] &&
+                  (topicResearch[project.id]!.zero_coverage_topics.length ||
+                    topicResearch[project.id]!.missing_entities.length ||
+                    topicResearch[project.id]!.missing_questions.length) ? (
+                    <div className="topic-research">
+                      <div className="section-label">
+                        <strong>Topic &amp; Question Gaps</strong>
+                        <span>
+                          {topicResearch[project.id]!.zero_coverage_topics.length +
+                            topicResearch[project.id]!.missing_entities.length +
+                            topicResearch[project.id]!.missing_questions.length}
+                        </span>
+                      </div>
+                      {topicResearch[project.id]!.zero_coverage_topics.length ? (
+                        <div className="topic-gap-group">
+                          <strong>Topics with zero page coverage</strong>
+                          <ul>
+                            {topicResearch[project.id]!.zero_coverage_topics.map((gap) => (
+                              <li key={gap.topic}>
+                                {gap.topic} <span>{gap.topic_type}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ) : null}
+                      {topicResearch[project.id]!.missing_entities.length ? (
+                        <div className="topic-gap-group">
+                          <strong>Recurring under-covered entities</strong>
+                          <ul>
+                            {topicResearch[project.id]!.missing_entities.slice(0, 6).map((gap) => (
+                              <li key={gap.topic}>
+                                {gap.topic} — missing on {gap.missing_page_count}/{gap.total_pages} pages
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ) : null}
+                      {topicResearch[project.id]!.missing_questions.length ? (
+                        <div className="topic-gap-group">
+                          <strong>Recurring uncovered questions</strong>
+                          <ul>
+                            {topicResearch[project.id]!.missing_questions.slice(0, 6).map((gap) => (
+                              <li key={gap.question}>
+                                {gap.question} — missing on {gap.missing_page_count}/{gap.total_pages} pages
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ) : null}
+                      <p>{topicResearch[project.id]!.recommendations[0]}</p>
+                    </div>
                   ) : null}
                   {crawlPages[project.id]?.length ? (
                     <div className="page-inventory">
