@@ -189,6 +189,36 @@ type PageEntityAnalysis = {
   created_at: string;
 };
 
+type PageEvidenceAnalysis = {
+  id: number;
+  crawl_run_id: number;
+  crawl_page_id: number;
+  url: string;
+  evidence_score: number;
+  evidence_grade: string;
+  stat_mentions: string[];
+  citation_phrases: string[];
+  proof_phrases: string[];
+  schema_signals: string[];
+  external_link_count: number;
+  evidence: string[];
+  recommendations: string[];
+  created_at: string;
+};
+
+type AiCrawlerAccess = {
+  id: number;
+  crawl_run_id: number;
+  domain: string;
+  robots_txt_found: boolean;
+  oai_searchbot_allowed: boolean;
+  gptbot_allowed: boolean;
+  chatgpt_user_allowed: boolean;
+  evidence: string[];
+  recommendations: string[];
+  created_at: string;
+};
+
 type CrawlForm = {
   max_pages: number;
   max_depth: number;
@@ -280,6 +310,18 @@ async function fetchProjectEntityAnalysis(projectId: number) {
   return (await response.json()) as PageEntityAnalysis[];
 }
 
+async function fetchProjectEvidenceAnalysis(projectId: number) {
+  const response = await fetch(`/api/projects/${projectId}/evidence-analysis`);
+  if (!response.ok) throw new Error("Could not load evidence analysis");
+  return (await response.json()) as PageEvidenceAnalysis[];
+}
+
+async function fetchProjectAiCrawlerAccess(projectId: number) {
+  const response = await fetch(`/api/projects/${projectId}/ai-crawler-access`);
+  if (!response.ok) throw new Error("Could not load AI crawler access");
+  return (await response.json()) as AiCrawlerAccess | null;
+}
+
 function App() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [form, setForm] = useState<ProjectForm>(emptyForm);
@@ -292,6 +334,8 @@ function App() {
   const [answerAnalyses, setAnswerAnalyses] = useState<Record<number, PageAnswerAnalysis[]>>({});
   const [faqAnalyses, setFaqAnalyses] = useState<Record<number, PageFaqAnalysis[]>>({});
   const [entityAnalyses, setEntityAnalyses] = useState<Record<number, PageEntityAnalysis[]>>({});
+  const [evidenceAnalyses, setEvidenceAnalyses] = useState<Record<number, PageEvidenceAnalysis[]>>({});
+  const [aiCrawlerAccess, setAiCrawlerAccess] = useState<Record<number, AiCrawlerAccess | null>>({});
   const [crawlingProjectId, setCrawlingProjectId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -337,6 +381,15 @@ function App() {
     const total = latestEntityAnalyses.reduce((sum, analysis) => sum + analysis.entity_score, 0);
     return String(Math.round(total / latestEntityAnalyses.length));
   }, [latestEntityAnalyses]);
+  const latestEvidenceAnalyses = useMemo(
+    () => Object.values(evidenceAnalyses).flat(),
+    [evidenceAnalyses]
+  );
+  const averageEvidenceScore = useMemo(() => {
+    if (!latestEvidenceAnalyses.length) return "n/a";
+    const total = latestEvidenceAnalyses.reduce((sum, analysis) => sum + analysis.evidence_score, 0);
+    return String(Math.round(total / latestEvidenceAnalyses.length));
+  }, [latestEvidenceAnalyses]);
 
   const metrics = useMemo(
     () => [
@@ -349,12 +402,14 @@ function App() {
       { label: "Audit Score", value: averageAuditScore },
       { label: "Answer Score", value: averageAnswerScore },
       { label: "FAQ Score", value: averageFaqScore },
-      { label: "Entity Score", value: averageEntityScore }
+      { label: "Entity Score", value: averageEntityScore },
+      { label: "Evidence Score", value: averageEvidenceScore }
     ],
     [
       averageAnswerScore,
       averageAuditScore,
       averageEntityScore,
+      averageEvidenceScore,
       averageFaqScore,
       latestRuns,
       projects.length
@@ -424,6 +479,16 @@ function App() {
       items.map(async (project) => [project.id, await fetchProjectEntityAnalysis(project.id)] as const)
     );
     setEntityAnalyses(Object.fromEntries(entityEntries));
+
+    const evidenceEntries = await Promise.all(
+      items.map(async (project) => [project.id, await fetchProjectEvidenceAnalysis(project.id)] as const)
+    );
+    setEvidenceAnalyses(Object.fromEntries(evidenceEntries));
+
+    const aiCrawlerEntries = await Promise.all(
+      items.map(async (project) => [project.id, await fetchProjectAiCrawlerAccess(project.id)] as const)
+    );
+    setAiCrawlerAccess(Object.fromEntries(aiCrawlerEntries));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -479,6 +544,8 @@ function App() {
       const answerAnalysis = await fetchProjectAnswerAnalysis(project.id);
       const faqAnalysis = await fetchProjectFaqAnalysis(project.id);
       const entityAnalysis = await fetchProjectEntityAnalysis(project.id);
+      const evidenceAnalysis = await fetchProjectEvidenceAnalysis(project.id);
+      const aiCrawlerAccessResult = await fetchProjectAiCrawlerAccess(project.id);
       setCrawlRuns((current) => ({ ...current, [project.id]: [run, ...(current[project.id] ?? [])] }));
       setCrawlPages((current) => ({ ...current, [project.id]: pages }));
       setAuditFindings((current) => ({ ...current, [project.id]: findings }));
@@ -487,6 +554,8 @@ function App() {
       setAnswerAnalyses((current) => ({ ...current, [project.id]: answerAnalysis }));
       setFaqAnalyses((current) => ({ ...current, [project.id]: faqAnalysis }));
       setEntityAnalyses((current) => ({ ...current, [project.id]: entityAnalysis }));
+      setEvidenceAnalyses((current) => ({ ...current, [project.id]: evidenceAnalysis }));
+      setAiCrawlerAccess((current) => ({ ...current, [project.id]: aiCrawlerAccessResult }));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not start crawl");
     } finally {
@@ -837,6 +906,55 @@ function App() {
                         </article>
                       ))}
                     </div>
+                  ) : null}
+                  {evidenceAnalyses[project.id]?.length ? (
+                    <div className="evidence-analysis">
+                      <div className="section-label">
+                        <strong>Evidence & Citations</strong>
+                        <span>{evidenceAnalyses[project.id].length}</span>
+                      </div>
+                      {evidenceAnalyses[project.id].slice(0, 4).map((analysis) => (
+                        <article className="evidence-row" data-grade={analysis.evidence_grade} key={analysis.id}>
+                          <div>
+                            <span>{analysis.evidence_score}</span>
+                            <span>{analysis.evidence_grade}</span>
+                            <span>{analysis.stat_mentions.length} stats</span>
+                            <span>{analysis.external_link_count} outbound links</span>
+                          </div>
+                          <strong>
+                            {analysis.proof_phrases.length || analysis.citation_phrases.length
+                              ? `Proof signals: ${[...analysis.proof_phrases, ...analysis.citation_phrases]
+                                  .slice(0, 3)
+                                  .join(", ")}`
+                              : "No original proof or citation signals found"}
+                          </strong>
+                          <p>{analysis.recommendations[0]}</p>
+                          <small>{analysis.url}</small>
+                        </article>
+                      ))}
+                    </div>
+                  ) : null}
+                  {aiCrawlerAccess[project.id] ? (
+                    <div className="ai-crawler-access">
+                      <div className="section-label">
+                        <strong>AI Crawler Access</strong>
+                        <span>{aiCrawlerAccess[project.id]!.robots_txt_found ? "robots.txt found" : "no robots.txt"}</span>
+                      </div>
+                      <div className="ai-crawler-bots">
+                        <span data-allowed={aiCrawlerAccess[project.id]!.oai_searchbot_allowed}>
+                          OAI-SearchBot {aiCrawlerAccess[project.id]!.oai_searchbot_allowed ? "allowed" : "blocked"}
+                        </span>
+                        <span data-allowed={aiCrawlerAccess[project.id]!.gptbot_allowed}>
+                          GPTBot {aiCrawlerAccess[project.id]!.gptbot_allowed ? "allowed" : "blocked"}
+                        </span>
+                        <span data-allowed={aiCrawlerAccess[project.id]!.chatgpt_user_allowed}>
+                          ChatGPT-User {aiCrawlerAccess[project.id]!.chatgpt_user_allowed ? "allowed" : "blocked"}
+                        </span>
+                      </div>
+                      <p>{aiCrawlerAccess[project.id]!.recommendations[0]}</p>
+                    </div>
+                  ) : crawlRuns[project.id]?.[0] ? (
+                    <p className="empty-state">No AI crawler access data for the latest crawl.</p>
                   ) : null}
                   {crawlPages[project.id]?.length ? (
                     <div className="page-inventory">
