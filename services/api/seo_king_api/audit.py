@@ -3,10 +3,12 @@ from urllib.parse import urlparse
 
 INDEXABILITY_CATEGORY = "indexability"
 METADATA_CATEGORY = "metadata"
+INTERNAL_LINK_CATEGORY = "internal_links"
 TITLE_MIN_LENGTH = 30
 TITLE_MAX_LENGTH = 60
 DESCRIPTION_MIN_LENGTH = 70
 DESCRIPTION_MAX_LENGTH = 160
+WEAK_INCOMING_LINK_THRESHOLD = 2
 
 
 def has_noindex(value: str) -> bool:
@@ -17,6 +19,10 @@ def normalize_for_compare(url: str) -> str:
     parsed = urlparse(url)
     path = parsed.path.rstrip("/") or "/"
     return parsed._replace(path=path, fragment="").geturl().lower()
+
+
+def page_url(page) -> str:
+    return page["final_url"] or page["requested_url"]
 
 
 def add_finding(
@@ -35,7 +41,7 @@ def add_finding(
             "category": category,
             "finding_type": finding_type,
             "severity": severity,
-            "url": page["final_url"] or page["requested_url"],
+            "url": page_url(page),
             "title": title,
             "evidence": evidence,
             "recommendation": recommendation,
@@ -211,6 +217,17 @@ def analyze_indexability(connection, crawl_run_id: int) -> list[dict]:
     return findings
 
 
+def is_successful_html_page(page) -> bool:
+    status_code = page["status_code"]
+    return (
+        not page["skip_reason"]
+        and not page["error"]
+        and status_code is not None
+        and status_code < 400
+        and "text/html" in page["content_type"].lower()
+    )
+
+
 def is_auditable_html_page(page) -> bool:
     if page["skip_reason"] or page["error"]:
         return False
@@ -362,10 +379,132 @@ def analyze_metadata(connection, crawl_run_id: int) -> list[dict]:
     return findings
 
 
+def analyze_internal_links(connection, crawl_run_id: int) -> list[dict]:
+    pages = connection.execute(
+        """
+        SELECT *
+        FROM crawl_pages
+        WHERE crawl_run_id = ?
+        ORDER BY depth ASC, id ASC
+        """,
+        (crawl_run_id,),
+    ).fetchall()
+    internal_links = connection.execute(
+        """
+        SELECT *
+        FROM crawl_links
+        WHERE crawl_run_id = ? AND link_type = 'internal'
+        """,
+        (crawl_run_id,),
+    ).fetchall()
+    findings: list[dict] = []
+    successful_pages = [page for page in pages if is_successful_html_page(page)]
+    pages_by_url = {normalize_for_compare(page_url(page)): page for page in pages}
+    successful_pages_by_url = {
+        normalize_for_compare(page_url(page)): page for page in successful_pages
+    }
+    start_page = min(successful_pages, key=lambda page: (page["depth"], page["id"]), default=None)
+    start_url = normalize_for_compare(page_url(start_page)) if start_page else ""
+
+    incoming_counts: dict[str, int] = {url: 0 for url in successful_pages_by_url}
+    outgoing_counts: dict[str, int] = {url: 0 for url in successful_pages_by_url}
+    problematic_targets: dict[str, list[str]] = {}
+    redirected_targets: dict[str, list[str]] = {}
+
+    for link in internal_links:
+        source_key = normalize_for_compare(link["source_url"])
+        target_key = normalize_for_compare(link["target_url"])
+        if source_key in outgoing_counts:
+            outgoing_counts[source_key] += 1
+        if target_key in incoming_counts and source_key != target_key:
+            incoming_counts[target_key] += 1
+
+        target_page = pages_by_url.get(target_key)
+        if not target_page:
+            continue
+        if target_page["error"] or target_page["skip_reason"] or (
+            target_page["status_code"] is not None and target_page["status_code"] >= 400
+        ):
+            problematic_targets.setdefault(target_key, []).append(link["source_url"])
+        elif target_page["status_code"] is not None and 300 <= target_page["status_code"] < 400:
+            redirected_targets.setdefault(target_key, []).append(link["source_url"])
+
+    for url_key, page in successful_pages_by_url.items():
+        url = page_url(page)
+        incoming_count = incoming_counts.get(url_key, 0)
+        outgoing_count = outgoing_counts.get(url_key, 0)
+
+        if url_key != start_url and incoming_count == 0:
+            add_finding(
+                findings,
+                page,
+                "orphan_page",
+                "high",
+                "Orphan page found",
+                f"{url} has no incoming internal links in this crawl.",
+                "Add relevant internal links from navigation, hub pages, or related content so crawlers and users can discover it.",
+                INTERNAL_LINK_CATEGORY,
+            )
+        elif url_key != start_url and incoming_count < WEAK_INCOMING_LINK_THRESHOLD:
+            add_finding(
+                findings,
+                page,
+                "weak_incoming_internal_links",
+                "medium",
+                "Weak incoming internal links",
+                f"{url} has only {incoming_count} incoming internal link(s) in this crawl.",
+                "Add contextual links from relevant pages to strengthen discoverability and topic relationships.",
+                INTERNAL_LINK_CATEGORY,
+            )
+
+        if outgoing_count == 0:
+            add_finding(
+                findings,
+                page,
+                "no_outgoing_internal_links",
+                "medium",
+                "No outgoing internal links",
+                f"{url} does not link to any other internal HTML page discovered in this crawl.",
+                "Add helpful internal links to related services, articles, locations, or conversion pages.",
+                INTERNAL_LINK_CATEGORY,
+            )
+
+    for target_key, sources in problematic_targets.items():
+        target_page = pages_by_url[target_key]
+        source_sample = ", ".join(sorted(set(sources))[:4])
+        add_finding(
+            findings,
+            target_page,
+            "internal_links_to_problem_page",
+            "high",
+            "Internal links point to a problem URL",
+            f"{page_url(target_page)} is linked internally from {len(set(sources))} source page(s), including {source_sample}.",
+            "Update or remove internal links that point to skipped, errored, or non-indexable destination URLs.",
+            INTERNAL_LINK_CATEGORY,
+        )
+
+    for target_key, sources in redirected_targets.items():
+        target_page = pages_by_url[target_key]
+        source_sample = ", ".join(sorted(set(sources))[:4])
+        add_finding(
+            findings,
+            target_page,
+            "internal_links_to_redirect",
+            "medium",
+            "Internal links point to a redirected URL",
+            f"{page_url(target_page)} receives internal links from {len(set(sources))} source page(s), including {source_sample}.",
+            "Update internal links to point directly at the final destination URL.",
+            INTERNAL_LINK_CATEGORY,
+        )
+
+    return findings
+
+
 def analyze_audit_findings(connection, crawl_run_id: int) -> list[dict]:
     return [
         *analyze_indexability(connection, crawl_run_id),
         *analyze_metadata(connection, crawl_run_id),
+        *analyze_internal_links(connection, crawl_run_id),
     ]
 
 
