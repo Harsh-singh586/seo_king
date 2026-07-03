@@ -1,8 +1,11 @@
+import json
+
 from fastapi import FastAPI, HTTPException
 
 from .config import get_settings
+from .crawler import run_crawl
 from .database import connect, initialize_database, join_lines, row_to_dict, split_lines
-from .models import Project, ProjectCreate
+from .models import CrawlPage, CrawlRun, CrawlRunCreate, Project, ProjectCreate
 
 settings = get_settings()
 initialize_database(settings.database_path)
@@ -16,6 +19,30 @@ def serialize_project(row) -> Project:
     data["services"] = split_lines(data.pop("services"))
     data["competitors"] = split_lines(data.pop("competitors"))
     return Project(**data)
+
+
+def serialize_crawl_run(row) -> CrawlRun:
+    return CrawlRun(**row_to_dict(row))
+
+
+def load_json(value: str, fallback):
+    if not value:
+        return fallback
+    try:
+        return json.loads(value)
+    except json.JSONDecodeError:
+        return fallback
+
+
+def serialize_crawl_page(row) -> CrawlPage:
+    data = row_to_dict(row)
+    data["headings"] = load_json(data.pop("headings_json"), [])
+    data["internal_links"] = load_json(data.pop("internal_links_json"), [])
+    data["external_links"] = load_json(data.pop("external_links_json"), [])
+    data["image_alt_text"] = load_json(data.pop("image_alt_text_json"), [])
+    data["json_ld"] = load_json(data.pop("json_ld_json"), [])
+    data["open_graph"] = load_json(data.pop("open_graph_json"), {})
+    return CrawlPage(**data)
 
 
 @app.get("/health")
@@ -60,3 +87,63 @@ def create_project(payload: ProjectCreate) -> Project:
     if row is None:
         raise HTTPException(status_code=500, detail="Project was not saved")
     return serialize_project(row)
+
+
+@app.post("/projects/{project_id}/crawl-runs", response_model=CrawlRun, status_code=201)
+def create_crawl_run(project_id: int, payload: CrawlRunCreate) -> CrawlRun:
+    with connect(settings.database_path) as connection:
+        project = connection.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if project is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+
+        crawl_run_id = run_crawl(
+            connection,
+            project_id=project_id,
+            start_url=project["domain"],
+            max_pages=payload.max_pages,
+            max_depth=payload.max_depth,
+        )
+        row = connection.execute("SELECT * FROM crawl_runs WHERE id = ?", (crawl_run_id,)).fetchone()
+
+    if row is None:
+        raise HTTPException(status_code=500, detail="Crawl run was not saved")
+    return serialize_crawl_run(row)
+
+
+@app.get("/projects/{project_id}/crawl-runs", response_model=list[CrawlRun])
+def list_project_crawl_runs(project_id: int) -> list[CrawlRun]:
+    with connect(settings.database_path) as connection:
+        project = connection.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if project is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+        rows = connection.execute(
+            "SELECT * FROM crawl_runs WHERE project_id = ? ORDER BY started_at DESC, id DESC",
+            (project_id,),
+        ).fetchall()
+    return [serialize_crawl_run(row) for row in rows]
+
+
+@app.get("/crawl-runs/{crawl_run_id}", response_model=CrawlRun)
+def get_crawl_run(crawl_run_id: int) -> CrawlRun:
+    with connect(settings.database_path) as connection:
+        row = connection.execute("SELECT * FROM crawl_runs WHERE id = ?", (crawl_run_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Crawl run not found")
+    return serialize_crawl_run(row)
+
+
+@app.get("/crawl-runs/{crawl_run_id}/pages", response_model=list[CrawlPage])
+def list_crawl_pages(crawl_run_id: int) -> list[CrawlPage]:
+    with connect(settings.database_path) as connection:
+        crawl_run = connection.execute("SELECT id FROM crawl_runs WHERE id = ?", (crawl_run_id,)).fetchone()
+        if crawl_run is None:
+            raise HTTPException(status_code=404, detail="Crawl run not found")
+        rows = connection.execute(
+            """
+            SELECT * FROM crawl_pages
+            WHERE crawl_run_id = ?
+            ORDER BY depth ASC, id ASC
+            """,
+            (crawl_run_id,),
+        ).fetchall()
+    return [serialize_crawl_page(row) for row in rows]

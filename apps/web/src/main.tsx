@@ -34,6 +34,52 @@ type ProjectForm = {
   competitors: string;
 };
 
+type CrawlRun = {
+  id: number;
+  project_id: number;
+  status: string;
+  max_pages: number;
+  max_depth: number;
+  pages_discovered: number;
+  pages_fetched: number;
+  pages_skipped: number;
+  pages_errored: number;
+  started_at: string;
+  finished_at: string | null;
+};
+
+type CrawlPage = {
+  id: number;
+  crawl_run_id: number;
+  requested_url: string;
+  final_url: string;
+  status_code: number | null;
+  content_type: string;
+  fetch_duration_ms: number;
+  depth: number;
+  title: string;
+  meta_description: string;
+  canonical_url: string;
+  meta_robots: string;
+  x_robots_tag: string;
+  headings: Array<{ level: string; text: string }>;
+  internal_links: string[];
+  external_links: string[];
+  image_alt_text: string[];
+  json_ld: string[];
+  open_graph: Record<string, string>;
+  extracted_text: string;
+  word_count: number;
+  error: string;
+  skip_reason: string;
+  created_at: string;
+};
+
+type CrawlForm = {
+  max_pages: number;
+  max_depth: number;
+};
+
 const navItems = [
   { label: "Dashboard", icon: Activity, active: true },
   { label: "Audit", icon: Search },
@@ -54,6 +100,11 @@ const emptyForm: ProjectForm = {
   competitors: ""
 };
 
+const defaultCrawlForm: CrawlForm = {
+  max_pages: 25,
+  max_depth: 2
+};
+
 function splitTextarea(value: string) {
   return value
     .split("\n")
@@ -67,27 +118,55 @@ async function fetchProjects() {
   return (await response.json()) as Project[];
 }
 
+async function fetchProjectCrawlRuns(projectId: number) {
+  const response = await fetch(`/api/projects/${projectId}/crawl-runs`);
+  if (!response.ok) throw new Error("Could not load crawl runs");
+  return (await response.json()) as CrawlRun[];
+}
+
+async function fetchCrawlPages(crawlRunId: number) {
+  const response = await fetch(`/api/crawl-runs/${crawlRunId}/pages`);
+  if (!response.ok) throw new Error("Could not load crawl pages");
+  return (await response.json()) as CrawlPage[];
+}
+
 function App() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [form, setForm] = useState<ProjectForm>(emptyForm);
+  const [crawlForms, setCrawlForms] = useState<Record<number, CrawlForm>>({});
+  const [crawlRuns, setCrawlRuns] = useState<Record<number, CrawlRun[]>>({});
+  const [crawlPages, setCrawlPages] = useState<Record<number, CrawlPage[]>>({});
+  const [crawlingProjectId, setCrawlingProjectId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const latestRuns = useMemo(
+    () => Object.values(crawlRuns).flatMap((runs) => runs.slice(0, 1)),
+    [crawlRuns]
+  );
+
   const metrics = useMemo(
     () => [
       { label: "Projects", value: String(projects.length) },
-      { label: "SEO Health", value: "Not run" },
-      { label: "Open Tasks", value: "0" },
-      { label: "AEO/GEO Score", value: "Not run" }
+      { label: "Latest Crawls", value: String(latestRuns.length) },
+      {
+        label: "Pages Fetched",
+        value: String(latestRuns.reduce((total, run) => total + run.pages_fetched, 0))
+      },
+      { label: "Open Tasks", value: "0" }
     ],
-    [projects.length]
+    [latestRuns, projects.length]
   );
 
   useEffect(() => {
     fetchProjects()
-      .then((items) => {
+      .then(async (items) => {
         setProjects(items);
+        setCrawlForms(
+          Object.fromEntries(items.map((project) => [project.id, { ...defaultCrawlForm }]))
+        );
+        await loadCrawlData(items);
         setError(null);
       })
       .catch((caught: unknown) => {
@@ -95,6 +174,25 @@ function App() {
       })
       .finally(() => setLoading(false));
   }, []);
+
+  async function loadCrawlData(items: Project[]) {
+    const runEntries = await Promise.all(
+      items.map(async (project) => [project.id, await fetchProjectCrawlRuns(project.id)] as const)
+    );
+    const runsByProject = Object.fromEntries(runEntries);
+    setCrawlRuns(runsByProject);
+
+    const latestRunEntries = runEntries
+      .map(([projectId, runs]) => [projectId, runs[0]] as const)
+      .filter((entry): entry is readonly [number, CrawlRun] => Boolean(entry[1]));
+    const pageEntries = await Promise.all(
+      latestRunEntries.map(async ([projectId, run]) => [
+        projectId,
+        await fetchCrawlPages(run.id)
+      ] as const)
+    );
+    setCrawlPages(Object.fromEntries(pageEntries));
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -119,11 +217,36 @@ function App() {
 
       const project = (await response.json()) as Project;
       setProjects((current) => [project, ...current]);
+      setCrawlForms((current) => ({ ...current, [project.id]: { ...defaultCrawlForm } }));
       setForm(emptyForm);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not save project");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleStartCrawl(project: Project) {
+    setCrawlingProjectId(project.id);
+    setError(null);
+    const crawlForm = crawlForms[project.id] ?? defaultCrawlForm;
+
+    try {
+      const response = await fetch(`/api/projects/${project.id}/crawl-runs`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(crawlForm)
+      });
+      if (!response.ok) throw new Error("Could not start crawl");
+
+      const run = (await response.json()) as CrawlRun;
+      const pages = await fetchCrawlPages(run.id);
+      setCrawlRuns((current) => ({ ...current, [project.id]: [run, ...(current[project.id] ?? [])] }));
+      setCrawlPages((current) => ({ ...current, [project.id]: pages }));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not start crawl");
+    } finally {
+      setCrawlingProjectId(null);
     }
   }
 
@@ -277,6 +400,77 @@ function App() {
                       <dd>{project.competitors.length || "None"}</dd>
                     </div>
                   </dl>
+                  <div className="crawl-controls" aria-label={`Crawl controls for ${project.name}`}>
+                    <label>
+                      <span>Max pages</span>
+                      <input
+                        min={1}
+                        max={500}
+                        type="number"
+                        value={(crawlForms[project.id] ?? defaultCrawlForm).max_pages}
+                        onChange={(event) =>
+                          setCrawlForms((current) => ({
+                            ...current,
+                            [project.id]: {
+                              ...(current[project.id] ?? defaultCrawlForm),
+                              max_pages: Number(event.target.value)
+                            }
+                          }))
+                        }
+                      />
+                    </label>
+                    <label>
+                      <span>Max depth</span>
+                      <input
+                        min={0}
+                        max={10}
+                        type="number"
+                        value={(crawlForms[project.id] ?? defaultCrawlForm).max_depth}
+                        onChange={(event) =>
+                          setCrawlForms((current) => ({
+                            ...current,
+                            [project.id]: {
+                              ...(current[project.id] ?? defaultCrawlForm),
+                              max_depth: Number(event.target.value)
+                            }
+                          }))
+                        }
+                      />
+                    </label>
+                    <button
+                      className="secondary-action"
+                      disabled={crawlingProjectId === project.id}
+                      onClick={() => void handleStartCrawl(project)}
+                      type="button"
+                    >
+                      <Search size={16} aria-hidden="true" />
+                      {crawlingProjectId === project.id ? "Crawling..." : "Start Crawl"}
+                    </button>
+                  </div>
+                  {crawlRuns[project.id]?.[0] ? (
+                    <div className="crawl-summary">
+                      <span>{crawlRuns[project.id][0].status}</span>
+                      <span>{crawlRuns[project.id][0].pages_fetched} fetched</span>
+                      <span>{crawlRuns[project.id][0].pages_skipped} skipped</span>
+                      <span>{crawlRuns[project.id][0].pages_errored} errors</span>
+                    </div>
+                  ) : null}
+                  {crawlPages[project.id]?.length ? (
+                    <div className="page-inventory">
+                      {crawlPages[project.id].slice(0, 5).map((page) => (
+                        <div className="page-row" key={page.id}>
+                          <span>{page.status_code ?? "skip"}</span>
+                          <div>
+                            <strong>{page.title || page.final_url || page.requested_url}</strong>
+                            <small>
+                              {page.final_url || page.requested_url} · depth {page.depth} ·{" "}
+                              {page.word_count} words
+                            </small>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
                 </article>
               ))}
             </div>

@@ -90,11 +90,11 @@ Crawl a website and create a structured inventory of pages, links, and metadata.
 | Key | Type | Summary | Priority | Status |
 | --- | --- | --- | --- | --- |
 | SEO-31 | Spike | Evaluate crawler approach: HTTP crawler vs Playwright | P0 | Done |
-| SEO-32 | Story | Crawl a domain with depth and page limits | P0 | Ready |
-| SEO-33 | Story | Extract title, description, headings, canonical, robots, schema, and links | P0 | Backlog |
-| SEO-34 | Story | Store crawl runs and page snapshots | P0 | Backlog |
-| SEO-35 | Story | Build page inventory UI | P1 | Backlog |
-| SEO-36 | Task | Respect robots.txt by default | P1 | Backlog |
+| SEO-32 | Story | Crawl a domain with depth and page limits | P0 | Review |
+| SEO-33 | Story | Extract title, description, headings, canonical, robots, schema, and links | P0 | Review |
+| SEO-34 | Story | Store crawl runs and page snapshots | P0 | Review |
+| SEO-35 | Story | Build page inventory UI | P1 | Review |
+| SEO-36 | Task | Respect robots.txt by default | P1 | Review |
 
 Acceptance criteria:
 
@@ -237,7 +237,8 @@ Goal: create the local application skeleton and first data loop.
 | SEO-21 | Create project intake form | P0 | Review |
 | SEO-22 | Store business profile | P0 | Backlog |
 | SEO-31 | Evaluate crawler approach: HTTP crawler vs Playwright | P0 | Done |
-| SEO-32 | Crawl a domain with depth and page limits | P0 | Ready |
+| SEO-32 | Crawl a domain with depth and page limits | P0 | Review |
+| SEO-33 | Extract title, description, headings, canonical, robots, schema, and links | P0 | Review |
 
 Definition of done:
 

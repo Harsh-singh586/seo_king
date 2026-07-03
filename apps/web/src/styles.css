@@ -211,7 +211,8 @@ h2 {
 }
 
 .project-form input,
-.project-form textarea {
+.project-form textarea,
+.crawl-controls input {
   width: 100%;
   border: 1px solid #cfdadd;
   border-radius: 8px;
@@ -227,7 +228,8 @@ h2 {
 }
 
 .project-form input:focus,
-.project-form textarea:focus {
+.project-form textarea:focus,
+.crawl-controls input:focus {
   border-color: #2f7d79;
   box-shadow: 0 0 0 3px rgba(47, 125, 121, 0.16);
   outline: 0;
@@ -311,6 +313,104 @@ h2 {
   font-weight: 800;
 }
 
+.crawl-controls {
+  display: grid;
+  grid-template-columns: 88px 88px 1fr;
+  gap: 8px;
+  align-items: end;
+}
+
+.crawl-controls label {
+  display: grid;
+  gap: 5px;
+}
+
+.crawl-controls label span {
+  color: #5c6f76;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.crawl-controls input {
+  min-height: 38px;
+}
+
+.secondary-action {
+  min-height: 38px;
+  border: 1px solid #2f7d79;
+  border-radius: 8px;
+  background: #eef7f6;
+  color: #215d5a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 12px;
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.secondary-action:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.crawl-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.crawl-summary span {
+  background: #edf2f3;
+  border-radius: 8px;
+  color: #3a5056;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 6px 8px;
+  text-align: center;
+}
+
+.page-inventory {
+  border-top: 1px solid #dfe7e9;
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+}
+
+.page-row {
+  display: grid;
+  grid-template-columns: 42px 1fr;
+  gap: 8px;
+  align-items: start;
+}
+
+.page-row > span {
+  border-radius: 8px;
+  background: #172026;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 5px 0;
+  text-align: center;
+}
+
+.page-row strong,
+.page-row small {
+  display: block;
+}
+
+.page-row strong {
+  font-size: 13px;
+}
+
+.page-row small {
+  color: #5c6f76;
+  font-size: 12px;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
 .stack-list {
   display: grid;
   gap: 12px;
@@ -347,7 +447,8 @@ h2 {
 
   .topbar,
   .workspace,
-  .form-grid {
+  .form-grid,
+  .crawl-controls {
     grid-template-columns: 1fr;
   }
 

@@ -17,6 +17,65 @@ SCHEMA: tuple[str, ...] = (
       updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS crawl_runs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      project_id INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      max_pages INTEGER NOT NULL,
+      max_depth INTEGER NOT NULL,
+      pages_discovered INTEGER NOT NULL DEFAULT 0,
+      pages_fetched INTEGER NOT NULL DEFAULT 0,
+      pages_skipped INTEGER NOT NULL DEFAULT 0,
+      pages_errored INTEGER NOT NULL DEFAULT 0,
+      started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      finished_at TEXT,
+      FOREIGN KEY(project_id) REFERENCES projects(id) ON DELETE CASCADE
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS crawl_pages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      crawl_run_id INTEGER NOT NULL,
+      requested_url TEXT NOT NULL,
+      final_url TEXT NOT NULL DEFAULT '',
+      status_code INTEGER,
+      content_type TEXT NOT NULL DEFAULT '',
+      fetch_duration_ms INTEGER NOT NULL DEFAULT 0,
+      depth INTEGER NOT NULL DEFAULT 0,
+      title TEXT NOT NULL DEFAULT '',
+      meta_description TEXT NOT NULL DEFAULT '',
+      canonical_url TEXT NOT NULL DEFAULT '',
+      meta_robots TEXT NOT NULL DEFAULT '',
+      x_robots_tag TEXT NOT NULL DEFAULT '',
+      headings_json TEXT NOT NULL DEFAULT '[]',
+      internal_links_json TEXT NOT NULL DEFAULT '[]',
+      external_links_json TEXT NOT NULL DEFAULT '[]',
+      image_alt_text_json TEXT NOT NULL DEFAULT '[]',
+      json_ld_json TEXT NOT NULL DEFAULT '[]',
+      open_graph_json TEXT NOT NULL DEFAULT '{}',
+      extracted_text TEXT NOT NULL DEFAULT '',
+      word_count INTEGER NOT NULL DEFAULT 0,
+      error TEXT NOT NULL DEFAULT '',
+      skip_reason TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(crawl_run_id) REFERENCES crawl_runs(id) ON DELETE CASCADE
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS crawl_links (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      crawl_run_id INTEGER NOT NULL,
+      source_url TEXT NOT NULL,
+      target_url TEXT NOT NULL,
+      anchor_text TEXT NOT NULL DEFAULT '',
+      link_type TEXT NOT NULL,
+      rel TEXT NOT NULL DEFAULT '',
+      queued INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(crawl_run_id) REFERENCES crawl_runs(id) ON DELETE CASCADE
+    )
+    """,
 )
 
 
@@ -24,6 +83,7 @@ def connect(database_path: Path) -> sqlite3.Connection:
     database_path.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(database_path)
     connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys = ON")
     return connection
 
 

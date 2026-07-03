@@ -14,3 +14,49 @@ class Project(ProjectCreate):
     id: int
     created_at: str
     updated_at: str
+
+
+class CrawlRunCreate(BaseModel):
+    max_pages: int = Field(default=25, ge=1, le=500)
+    max_depth: int = Field(default=2, ge=0, le=10)
+
+
+class CrawlRun(BaseModel):
+    id: int
+    project_id: int
+    status: str
+    max_pages: int
+    max_depth: int
+    pages_discovered: int
+    pages_fetched: int
+    pages_skipped: int
+    pages_errored: int
+    started_at: str
+    finished_at: str | None
+
+
+class CrawlPage(BaseModel):
+    id: int
+    crawl_run_id: int
+    requested_url: str
+    final_url: str
+    status_code: int | None
+    content_type: str
+    fetch_duration_ms: int
+    depth: int
+    title: str
+    meta_description: str
+    canonical_url: str
+    meta_robots: str
+    x_robots_tag: str
+    headings: list[dict[str, str]]
+    internal_links: list[str]
+    external_links: list[str]
+    image_alt_text: list[str]
+    json_ld: list[str]
+    open_graph: dict[str, str]
+    extracted_text: str
+    word_count: int
+    error: str
+    skip_reason: str
+    created_at: str
