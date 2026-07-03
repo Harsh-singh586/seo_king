@@ -259,6 +259,33 @@ Source:
 
 - https://platform.openai.com/docs/bots
 
+## Multi-Bot robots.txt Coverage
+
+Checking only one bot name (e.g. `Googlebot`) is not sufficient. Allowing one crawler identity does not imply another is allowed — each is a separate `User-agent` line with its own rules, and sites routinely block one by accident while leaving others untouched.
+
+Google alone runs 7+ separate crawler identities:
+
+- `Googlebot`: classic search crawling and indexing.
+- `Google-Extended`: controls use by Gemini and Google AI training/retrieval - separate from `Googlebot`, must be allowed independently.
+- `GoogleOther`, `Google-NotebookLM`, plus image/news/video-specific variants.
+
+Other major bots worth checking explicitly:
+
+- `Bingbot` (Microsoft Bing).
+- `GPTBot`, `OAI-SearchBot`, `ChatGPT-User` (OpenAI - already covered by SEO-56).
+- `ClaudeBot`, `Claude-SearchBot`, `Claude-User`, `anthropic-ai` (Anthropic).
+- `PerplexityBot` (Perplexity).
+- `CCBot` (Common Crawl - a training-data source used by many LLMs).
+- `Applebot-Extended` (Apple Intelligence).
+
+A robots.txt audit tool should report per-bot allow/block status individually rather than a single pass/fail, since a site can be fully open to `Googlebot` while silently blocking `Google-Extended`, or vice versa. The single most severe finding possible for a ranking tool is a blocked `Googlebot`/`Bingbot` - it should be flagged as critical/blocking, distinct in severity from an AI-training-bot block (which is a visibility/citation tradeoff, not a "this site cannot rank at all" failure).
+
+Sources:
+
+- https://www.brandcited.ai/tools/robots-txt-auditor
+- https://pixis.ai/blog/robots-txt-for-ai-crawlers-gptbot-perplexitybot-geo-audit/
+- https://www.seo-kreativ.de/en/blog/robots-txt-guide-how-to-control-crawlers-incl-gptbot-google-extended/
+
 ## Indexing Rules
 
 For a page to be indexable, it generally needs:
@@ -370,6 +397,24 @@ Source:
 
 - https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview
 
+## JavaScript Rendering Detection
+
+Search-engine and AI crawlers largely rely on the raw HTML response; content only available after client-side JavaScript execution may be invisible to them. This is a distinct failure mode from genuinely thin content, but a static crawler without a headless renderer cannot always tell the two apart from word count alone.
+
+Reliable ground truth requires comparing raw HTML to the rendered DOM (a headless browser, e.g. Playwright), but a cheap heuristic can flag likely candidates without one:
+
+- The page body is largely empty in raw HTML (e.g. just a mount element like `<div id="root">` or `<div id="app">`) with `<script>` tags referencing bundled JS.
+- Very low extracted word count combined with those SPA framework fingerprints, as opposed to low word count alone (which can be a legitimately thin page).
+- Important navigation links or JSON-LD/metadata that would normally be expected are entirely absent from the static HTML.
+
+A crawler should surface a distinct "may require JavaScript rendering" signal on affected pages, separate from a generic thin-content finding, so a user isn't told their content is bad when the crawler simply couldn't see it. Full rendering support (Playwright) is heavier infrastructure; this heuristic is a cheap first step that doesn't require it.
+
+Sources:
+
+- https://vercel.com/blog/how-google-handles-javascript-throughout-the-indexing-process
+- https://webcrawlerapi.com/blog/javascript-rendering-in-web-crawling-complete-guide
+- https://www.screamingfrog.co.uk/seo-spider/tutorials/crawl-javascript-seo/
+
 ## Content Structure That Should Rank Well
 
 There is no guaranteed ranking structure, but strong SEO/AEO/GEO pages usually follow this pattern:
@@ -466,6 +511,25 @@ CTA
 ```
 
 These pages are useful for both traditional SEO and LLM answers because they contain structured decision-support data.
+
+## Keyword and Topic Research Strategy
+
+Modern (2026-era) keyword research has moved past pure search-volume tools. Strategy is built around questions, intent, entities, and answer formats rather than a flat list of high-volume terms - research needs to identify what an audience actually asks across Google, ChatGPT, and Perplexity, not just what a keyword database reports.
+
+Long-tail queries deserve particular priority: they convert better in niche markets, align naturally with voice queries and AI prompts, are significantly easier to rank for than broad head terms, and a page targeting ten well-chosen long-tail queries will often outperform a page chasing one high-volume term.
+
+Two distinct research approaches, with different infrastructure costs:
+
+1. **Paid keyword-volume data** (Ahrefs/Semrush/DataForSEO - already in the Parking Lot): search volume, difficulty scores, SERP-level competitor rankings. Requires a paid third-party API.
+2. **Intent/entity/question clustering** (buildable locally, no paid API required): mine questions and topic gaps from data SEO King already collects or plans to collect - competitor page content (once `SEO-9` backlink/competitor analysis lands), FAQ patterns (`faq_analysis.py`'s expected-question logic), and entity coverage gaps (`entity_analysis.py`'s `missing_entities`). This produces a topic/question map a project can target without needing external paid data, and feeds directly into `content_analysis.py`'s existing `page_purpose`/`search_intent` classification and the planned Content Brief Studio (`SEO-8`).
+
+SEO King's local-first, no-API-key philosophy fits approach 2 as the near-term buildable feature; approach 1 remains correctly deferred to the Parking Lot as an optional paid integration.
+
+Sources:
+
+- https://fluxserp.com/blog/keyword-strategy-seo-geo-aeo-2026
+- https://www.gen-optima.com/aeo/best-tools-for-aeo-keyword-research/
+- https://whitehat-seo.co.uk/blog/secrets-of-keyword-research
 
 ## Content Types SEO King Should Generate
 

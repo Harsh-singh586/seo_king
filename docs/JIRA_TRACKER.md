@@ -32,9 +32,9 @@ Issue types:
 | --- | --- | --- | --- | --- |
 | SEO-1 | Epic | Local app foundation | P0 | Done |
 | SEO-2 | Epic | Business and project intake | P0 | Done |
-| SEO-3 | Epic | Website crawler and page inventory | P0 | Done |
-| SEO-4 | Epic | Technical SEO audit engine | P1 | Done |
-| SEO-5 | Epic | Content quality, AEO, and GEO analysis | P1 | Done |
+| SEO-3 | Epic | Website crawler and page inventory | P0 | In Progress |
+| SEO-4 | Epic | Technical SEO audit engine | P1 | In Progress |
+| SEO-5 | Epic | Content quality, AEO, and GEO analysis | P1 | In Progress |
 | SEO-6 | Epic | SEO knowledge graph and visualization | P1 | Backlog |
 | SEO-7 | Epic | Opportunity planning and task queue | P1 | Backlog |
 | SEO-8 | Epic | Content brief studio | P1 | Backlog |
@@ -95,6 +95,7 @@ Crawl a website and create a structured inventory of pages, links, and metadata.
 | SEO-34 | Story | Store crawl runs and page snapshots | P0 | Done |
 | SEO-35 | Story | Build page inventory UI | P1 | Done |
 | SEO-36 | Task | Respect robots.txt by default | P1 | Done |
+| SEO-37 | Story | Flag pages likely requiring JavaScript rendering | P1 | Ready |
 
 Acceptance criteria:
 
@@ -102,6 +103,7 @@ Acceptance criteria:
 - Crawl stores page URL, status code, metadata, headings, internal links, external links, and extracted text.
 - Crawl has configurable page limit and depth.
 - UI lists crawled pages with basic filters.
+- Pages with SPA framework fingerprints (near-empty body, bundled `<script>` tags) and very low extracted word count are flagged as "may require JavaScript rendering" rather than reported as plain thin content.
 
 ### SEO-4: Technical SEO Audit Engine
 
@@ -115,6 +117,7 @@ Analyze crawled pages for technical SEO, crawlability, and indexability issues.
 | SEO-44 | Story | Implement internal link and orphan page checks | P1 | Done |
 | SEO-45 | Story | Implement broken link checks | P1 | Done |
 | SEO-46 | Task | Add audit scoring model with evidence | P1 | Done |
+| SEO-47 | Story | Detect major search engine bots blocked by robots.txt | P0 | Ready |
 
 Acceptance criteria:
 
@@ -122,6 +125,7 @@ Acceptance criteria:
 - System distinguishes crawlability and indexability.
 - Findings are grouped by category and page.
 - Scores are explainable, not opaque.
+- robots.txt access is checked per-bot (at minimum `Googlebot`, `Google-Extended`, `Bingbot`) rather than a single pass/fail - allowing one bot must never be assumed to allow another. A blocked `Googlebot`/`Bingbot` is a critical finding, distinct in severity from an AI-training-bot block.
 
 ### SEO-5: Content Quality, AEO, and GEO Analysis
 
@@ -135,6 +139,7 @@ Evaluate whether pages are useful, answer-ready, entity-clear, and suitable for 
 | SEO-54 | Story | Score entity clarity and topical completeness | P1 | Done |
 | SEO-55 | Story | Score evidence, citations, and original proof | P1 | Done |
 | SEO-56 | Story | Check AI crawler access recommendations | P2 | Done |
+| SEO-57 | Story | Keyword and topic research from intent, entities, and questions | P1 | Ready |
 
 Acceptance criteria:
 
@@ -142,6 +147,7 @@ Acceptance criteria:
 - Recommendations cite specific page sections or missing elements.
 - System identifies extractable answer blocks.
 - System flags pages that look thin, generic, or search-engine-first.
+- System can surface a topic/question map for a project derived from entity gaps, FAQ patterns, and (once available) competitor page content - without requiring a paid third-party keyword-volume API.
 
 ### SEO-6: SEO Knowledge Graph and Visualization
 
