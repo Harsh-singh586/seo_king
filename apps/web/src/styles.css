@@ -473,6 +473,13 @@ h2 {
   padding-top: 10px;
 }
 
+.content-analysis {
+  border-top: 1px solid #dfe7e9;
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+}
+
 .section-label {
   align-items: center;
   color: #5c6f76;
@@ -544,6 +551,45 @@ h2 {
   color: #5c6f76;
   font-size: 12px;
   line-height: 1.35;
+}
+
+.intent-row {
+  border: 1px solid #dfe7e9;
+  border-radius: 8px;
+  display: grid;
+  gap: 5px;
+  padding: 10px;
+}
+
+.intent-row div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.intent-row span {
+  background: #edf2f3;
+  border-radius: 8px;
+  color: #3a5056;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 4px 7px;
+  text-transform: uppercase;
+}
+
+.intent-row strong,
+.intent-row small {
+  display: block;
+}
+
+.intent-row strong {
+  font-size: 13px;
+}
+
+.intent-row small {
+  color: #5c6f76;
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 .page-row {

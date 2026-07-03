@@ -125,6 +125,19 @@ type AuditSummary = {
   top_evidence: AuditScoreEvidence[];
 };
 
+type PageContentAnalysis = {
+  id: number;
+  crawl_run_id: number;
+  crawl_page_id: number;
+  url: string;
+  page_purpose: string;
+  search_intent: string;
+  confidence: number;
+  primary_topic: string;
+  evidence: string[];
+  created_at: string;
+};
+
 type CrawlForm = {
   max_pages: number;
   max_depth: number;
@@ -192,6 +205,12 @@ async function fetchProjectAuditSummary(projectId: number) {
   return (await response.json()) as AuditSummary | null;
 }
 
+async function fetchProjectContentAnalysis(projectId: number) {
+  const response = await fetch(`/api/projects/${projectId}/content-analysis`);
+  if (!response.ok) throw new Error("Could not load content analysis");
+  return (await response.json()) as PageContentAnalysis[];
+}
+
 function App() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [form, setForm] = useState<ProjectForm>(emptyForm);
@@ -200,6 +219,7 @@ function App() {
   const [crawlPages, setCrawlPages] = useState<Record<number, CrawlPage[]>>({});
   const [auditFindings, setAuditFindings] = useState<Record<number, AuditFinding[]>>({});
   const [auditSummaries, setAuditSummaries] = useState<Record<number, AuditSummary | null>>({});
+  const [contentAnalyses, setContentAnalyses] = useState<Record<number, PageContentAnalysis[]>>({});
   const [crawlingProjectId, setCrawlingProjectId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -275,6 +295,11 @@ function App() {
       items.map(async (project) => [project.id, await fetchProjectAuditSummary(project.id)] as const)
     );
     setAuditSummaries(Object.fromEntries(summaryEntries));
+
+    const contentEntries = await Promise.all(
+      items.map(async (project) => [project.id, await fetchProjectContentAnalysis(project.id)] as const)
+    );
+    setContentAnalyses(Object.fromEntries(contentEntries));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -326,10 +351,12 @@ function App() {
       const pages = await fetchCrawlPages(run.id);
       const findings = await fetchProjectAuditFindings(project.id);
       const summary = await fetchProjectAuditSummary(project.id);
+      const contentAnalysis = await fetchProjectContentAnalysis(project.id);
       setCrawlRuns((current) => ({ ...current, [project.id]: [run, ...(current[project.id] ?? [])] }));
       setCrawlPages((current) => ({ ...current, [project.id]: pages }));
       setAuditFindings((current) => ({ ...current, [project.id]: findings }));
       setAuditSummaries((current) => ({ ...current, [project.id]: summary }));
+      setContentAnalyses((current) => ({ ...current, [project.id]: contentAnalysis }));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not start crawl");
     } finally {
@@ -593,7 +620,26 @@ function App() {
                       ))}
                     </div>
                   ) : crawlRuns[project.id]?.[0] ? (
-                    <p className="empty-state">No indexability findings for the latest crawl.</p>
+                    <p className="empty-state">No audit findings for the latest crawl.</p>
+                  ) : null}
+                  {contentAnalyses[project.id]?.length ? (
+                    <div className="content-analysis">
+                      <div className="section-label">
+                        <strong>Content Intent</strong>
+                        <span>{contentAnalyses[project.id].length}</span>
+                      </div>
+                      {contentAnalyses[project.id].slice(0, 4).map((analysis) => (
+                        <article className="intent-row" key={analysis.id}>
+                          <div>
+                            <span>{analysis.page_purpose}</span>
+                            <span>{analysis.search_intent}</span>
+                            <span>{Math.round(analysis.confidence * 100)}%</span>
+                          </div>
+                          <strong>{analysis.primary_topic}</strong>
+                          <small>{analysis.url}</small>
+                        </article>
+                      ))}
+                    </div>
                   ) : null}
                   {crawlPages[project.id]?.length ? (
                     <div className="page-inventory">

@@ -4,6 +4,7 @@ from fastapi import FastAPI, HTTPException
 
 from .audit import analyze_audit_findings, save_audit_findings
 from .config import get_settings
+from .content_analysis import analyze_page_content, save_page_content_analysis
 from .crawler import run_crawl
 from .database import connect, initialize_database, join_lines, row_to_dict, split_lines
 from .models import (
@@ -12,6 +13,7 @@ from .models import (
     CrawlPage,
     CrawlRun,
     CrawlRunCreate,
+    PageContentAnalysis,
     Project,
     ProjectCreate,
 )
@@ -90,6 +92,24 @@ def serialize_audit_summary(crawl_run, finding_rows) -> AuditSummary:
     return AuditSummary(**summarize_audit(crawl_run, finding_rows))
 
 
+def serialize_page_content_analysis(row) -> PageContentAnalysis:
+    data = row_to_dict(row)
+    data["evidence"] = load_json(data.pop("evidence_json"), [])
+    return PageContentAnalysis(**data)
+
+
+def load_page_content_analysis_rows(connection, crawl_run_id: int):
+    return connection.execute(
+        """
+        SELECT *
+        FROM page_content_analysis
+        WHERE crawl_run_id = ?
+        ORDER BY confidence DESC, id ASC
+        """,
+        (crawl_run_id,),
+    ).fetchall()
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "app": settings.app_name}
@@ -150,6 +170,8 @@ def create_crawl_run(project_id: int, payload: CrawlRunCreate) -> CrawlRun:
         )
         findings = analyze_audit_findings(connection, crawl_run_id)
         save_audit_findings(connection, crawl_run_id, findings)
+        content_analyses = analyze_page_content(connection, crawl_run_id)
+        save_page_content_analysis(connection, crawl_run_id, content_analyses)
         connection.commit()
         row = connection.execute("SELECT * FROM crawl_runs WHERE id = ?", (crawl_run_id,)).fetchone()
 
@@ -195,6 +217,16 @@ def list_crawl_pages(crawl_run_id: int) -> list[CrawlPage]:
             (crawl_run_id,),
         ).fetchall()
     return [serialize_crawl_page(row) for row in rows]
+
+
+@app.get("/crawl-runs/{crawl_run_id}/content-analysis", response_model=list[PageContentAnalysis])
+def list_crawl_content_analysis(crawl_run_id: int) -> list[PageContentAnalysis]:
+    with connect(settings.database_path) as connection:
+        crawl_run = connection.execute("SELECT id FROM crawl_runs WHERE id = ?", (crawl_run_id,)).fetchone()
+        if crawl_run is None:
+            raise HTTPException(status_code=404, detail="Crawl run not found")
+        rows = load_page_content_analysis_rows(connection, crawl_run_id)
+    return [serialize_page_content_analysis(row) for row in rows]
 
 
 @app.get("/crawl-runs/{crawl_run_id}/audit-findings", response_model=list[AuditFinding])
@@ -244,3 +276,16 @@ def get_project_audit_summary(project_id: int) -> AuditSummary | None:
             return None
         rows = load_audit_finding_rows(connection, latest_run["id"])
     return serialize_audit_summary(latest_run, rows)
+
+
+@app.get("/projects/{project_id}/content-analysis", response_model=list[PageContentAnalysis])
+def list_project_content_analysis(project_id: int) -> list[PageContentAnalysis]:
+    with connect(settings.database_path) as connection:
+        project = connection.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if project is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+        latest_run = latest_crawl_run_for_project(connection, project_id)
+        if latest_run is None:
+            return []
+        rows = load_page_content_analysis_rows(connection, latest_run["id"])
+    return [serialize_page_content_analysis(row) for row in rows]

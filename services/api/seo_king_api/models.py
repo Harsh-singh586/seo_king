@@ -109,3 +109,16 @@ class AuditSummary(BaseModel):
     severity_counts: dict[str, int]
     category_scores: list[AuditCategoryScore]
     top_evidence: list[AuditScoreEvidence]
+
+
+class PageContentAnalysis(BaseModel):
+    id: int
+    crawl_run_id: int
+    crawl_page_id: int
+    url: str
+    page_purpose: str
+    search_intent: str
+    confidence: float
+    primary_topic: str
+    evidence: list[str]
+    created_at: str

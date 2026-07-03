@@ -93,6 +93,22 @@ SCHEMA: tuple[str, ...] = (
       FOREIGN KEY(crawl_page_id) REFERENCES crawl_pages(id) ON DELETE SET NULL
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS page_content_analysis (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      crawl_run_id INTEGER NOT NULL,
+      crawl_page_id INTEGER NOT NULL,
+      url TEXT NOT NULL,
+      page_purpose TEXT NOT NULL,
+      search_intent TEXT NOT NULL,
+      confidence REAL NOT NULL,
+      primary_topic TEXT NOT NULL DEFAULT '',
+      evidence_json TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(crawl_run_id) REFERENCES crawl_runs(id) ON DELETE CASCADE,
+      FOREIGN KEY(crawl_page_id) REFERENCES crawl_pages(id) ON DELETE CASCADE
+    )
+    """,
 )
 
 
