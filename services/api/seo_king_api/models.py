@@ -1,4 +1,6 @@
-from pydantic import BaseModel, Field
+from urllib.parse import urlparse
+
+from pydantic import BaseModel, Field, field_validator
 
 
 class ProjectCreate(BaseModel):
@@ -8,6 +10,15 @@ class ProjectCreate(BaseModel):
     target_locations: list[str] = Field(default_factory=list)
     services: list[str] = Field(default_factory=list)
     competitors: list[str] = Field(default_factory=list)
+
+    @field_validator("domain")
+    @classmethod
+    def validate_domain(cls, value: str) -> str:
+        candidate = value if "://" in value else f"https://{value}"
+        hostname = urlparse(candidate).hostname or ""
+        if "." not in hostname:
+            raise ValueError("domain must be a valid URL or hostname, e.g. https://example.com")
+        return value
 
 
 class Project(ProjectCreate):

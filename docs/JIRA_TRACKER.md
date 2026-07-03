@@ -31,7 +31,7 @@ Issue types:
 | Key | Type | Summary | Priority | Status |
 | --- | --- | --- | --- | --- |
 | SEO-1 | Epic | Local app foundation | P0 | Done |
-| SEO-2 | Epic | Business and project intake | P0 | In Progress |
+| SEO-2 | Epic | Business and project intake | P0 | Done |
 | SEO-3 | Epic | Website crawler and page inventory | P0 | Done |
 | SEO-4 | Epic | Technical SEO audit engine | P1 | Done |
 | SEO-5 | Epic | Content quality, AEO, and GEO analysis | P1 | In Progress |
@@ -72,9 +72,9 @@ Capture the core context needed to audit and plan SEO work.
 | --- | --- | --- | --- | --- |
 | SEO-21 | Story | Create project intake form | P0 | Done |
 | SEO-22 | Story | Store business profile | P0 | Done |
-| SEO-23 | Story | Store target locations and services | P0 | Backlog |
-| SEO-24 | Story | Store competitor domains | P1 | Backlog |
-| SEO-25 | Task | Define project data validation rules | P1 | Backlog |
+| SEO-23 | Story | Store target locations and services | P0 | Done |
+| SEO-24 | Story | Store competitor domains | P1 | Done |
+| SEO-25 | Task | Define project data validation rules | P1 | Done |
 
 Acceptance criteria:
 
