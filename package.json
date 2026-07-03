@@ -1,0 +1,16 @@
+{
+  "name": "seo-king",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Local-only SEO, AEO, and GEO command center.",
+  "scripts": {
+    "dev:api": ".venv/bin/uvicorn seo_king_api.main:app --app-dir services/api --reload --reload-dir services/api --port 8001",
+    "dev:web": "npm --workspace apps/web run dev",
+    "dev": "npm run dev:web",
+    "build:web": "npm --workspace apps/web run build",
+    "typecheck:web": "npm --workspace apps/web run typecheck"
+  },
+  "workspaces": [
+    "apps/web"
+  ]
+}

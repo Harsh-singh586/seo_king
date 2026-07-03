@@ -1,0 +1,258 @@
+# SEO King Jira-Style Tracker
+
+This tracker is a local, Jira-inspired planning board for SEO King. It uses stable issue keys, epics, priorities, statuses, and acceptance criteria without requiring a hosted Jira account.
+
+## Workflow
+
+Statuses:
+
+- Backlog: captured but not ready to build.
+- Ready: scoped enough to implement.
+- In Progress: actively being worked on.
+- Review: implemented and awaiting verification.
+- Done: accepted.
+
+Priorities:
+
+- P0: foundational or blocking.
+- P1: core MVP.
+- P2: important after MVP.
+- P3: polish or future enhancement.
+
+Issue types:
+
+- Epic
+- Story
+- Task
+- Spike
+
+## Board Summary
+
+| Key | Type | Summary | Priority | Status |
+| --- | --- | --- | --- | --- |
+| SEO-1 | Epic | Local app foundation | P0 | In Progress |
+| SEO-2 | Epic | Business and project intake | P0 | Ready |
+| SEO-3 | Epic | Website crawler and page inventory | P0 | Ready |
+| SEO-4 | Epic | Technical SEO audit engine | P1 | Backlog |
+| SEO-5 | Epic | Content quality, AEO, and GEO analysis | P1 | Backlog |
+| SEO-6 | Epic | SEO knowledge graph and visualization | P1 | Backlog |
+| SEO-7 | Epic | Opportunity planning and task queue | P1 | Backlog |
+| SEO-8 | Epic | Content brief studio | P1 | Backlog |
+| SEO-9 | Epic | Backlink and authority radar | P2 | Backlog |
+| SEO-10 | Epic | Reports, exports, and Obsidian workflow | P2 | Backlog |
+
+## MVP Epics and Stories
+
+### SEO-1: Local App Foundation
+
+Build the local-only application shell: frontend, backend, database, settings, and development workflow.
+
+| Key | Type | Summary | Priority | Status |
+| --- | --- | --- | --- | --- |
+| SEO-11 | Task | Choose final MVP stack and repo layout | P0 | Done |
+| SEO-12 | Story | Scaffold local web UI | P0 | Review |
+| SEO-13 | Story | Scaffold local API service | P0 | Review |
+| SEO-14 | Story | Add SQLite project database | P0 | Review |
+| SEO-15 | Task | Add local `.env` settings loader | P0 | Review |
+| SEO-16 | Task | Add developer run scripts | P1 | Review |
+
+Acceptance criteria:
+
+- App runs locally without auth.
+- Frontend and backend can be started from documented commands.
+- SQLite database is created locally.
+- Secrets remain local and are not committed.
+- Project can store and retrieve at least one SEO project.
+
+### SEO-2: Business and Project Intake
+
+Capture the core context needed to audit and plan SEO work.
+
+| Key | Type | Summary | Priority | Status |
+| --- | --- | --- | --- | --- |
+| SEO-21 | Story | Create project intake form | P0 | Backlog |
+| SEO-22 | Story | Store business profile | P0 | Backlog |
+| SEO-23 | Story | Store target locations and services | P0 | Backlog |
+| SEO-24 | Story | Store competitor domains | P1 | Backlog |
+| SEO-25 | Task | Define project data validation rules | P1 | Backlog |
+
+Acceptance criteria:
+
+- User can enter domain, business description, target locations, services/products, and competitors.
+- Intake data persists locally.
+- Project detail page shows saved business context.
+- No auth is required.
+
+### SEO-3: Website Crawler and Page Inventory
+
+Crawl a website and create a structured inventory of pages, links, and metadata.
+
+| Key | Type | Summary | Priority | Status |
+| --- | --- | --- | --- | --- |
+| SEO-31 | Spike | Evaluate crawler approach: HTTP crawler vs Playwright | P0 | Ready |
+| SEO-32 | Story | Crawl a domain with depth and page limits | P0 | Backlog |
+| SEO-33 | Story | Extract title, description, headings, canonical, robots, schema, and links | P0 | Backlog |
+| SEO-34 | Story | Store crawl runs and page snapshots | P0 | Backlog |
+| SEO-35 | Story | Build page inventory UI | P1 | Backlog |
+| SEO-36 | Task | Respect robots.txt by default | P1 | Backlog |
+
+Acceptance criteria:
+
+- User can run a crawl for a saved project.
+- Crawl stores page URL, status code, metadata, headings, internal links, external links, and extracted text.
+- Crawl has configurable page limit and depth.
+- UI lists crawled pages with basic filters.
+
+### SEO-4: Technical SEO Audit Engine
+
+Analyze crawled pages for technical SEO, crawlability, and indexability issues.
+
+| Key | Type | Summary | Priority | Status |
+| --- | --- | --- | --- | --- |
+| SEO-41 | Story | Implement indexability checks | P1 | Backlog |
+| SEO-42 | Story | Implement title and meta description checks | P1 | Backlog |
+| SEO-43 | Story | Implement canonical checks | P1 | Backlog |
+| SEO-44 | Story | Implement internal link and orphan page checks | P1 | Backlog |
+| SEO-45 | Story | Implement broken link checks | P1 | Backlog |
+| SEO-46 | Task | Add audit scoring model with evidence | P1 | Backlog |
+
+Acceptance criteria:
+
+- Audit findings include severity, evidence, affected URL, and suggested fix.
+- System distinguishes crawlability and indexability.
+- Findings are grouped by category and page.
+- Scores are explainable, not opaque.
+
+### SEO-5: Content Quality, AEO, and GEO Analysis
+
+Evaluate whether pages are useful, answer-ready, entity-clear, and suitable for LLM citation/absorption.
+
+| Key | Type | Summary | Priority | Status |
+| --- | --- | --- | --- | --- |
+| SEO-51 | Story | Detect page purpose and likely search intent | P1 | Backlog |
+| SEO-52 | Story | Score direct answer presence | P1 | Backlog |
+| SEO-53 | Story | Detect question headings and FAQ coverage | P1 | Backlog |
+| SEO-54 | Story | Score entity clarity and topical completeness | P1 | Backlog |
+| SEO-55 | Story | Score evidence, citations, and original proof | P1 | Backlog |
+| SEO-56 | Story | Check AI crawler access recommendations | P2 | Backlog |
+
+Acceptance criteria:
+
+- Each page receives separate SEO, AEO, and GEO readiness notes.
+- Recommendations cite specific page sections or missing elements.
+- System identifies extractable answer blocks.
+- System flags pages that look thin, generic, or search-engine-first.
+
+### SEO-6: SEO Knowledge Graph and Visualization
+
+Model and visualize pages, keywords, topics, entities, competitors, backlinks, and tasks as a graph.
+
+| Key | Type | Summary | Priority | Status |
+| --- | --- | --- | --- | --- |
+| SEO-61 | Story | Define graph node and edge schema | P1 | Backlog |
+| SEO-62 | Story | Generate graph from crawled pages | P1 | Backlog |
+| SEO-63 | Story | Add graph visualization UI | P1 | Backlog |
+| SEO-64 | Story | Add filters for pages, topics, entities, and tasks | P2 | Backlog |
+| SEO-65 | Task | Integrate Graphify output where useful | P2 | Backlog |
+
+Acceptance criteria:
+
+- Graph shows relationships between pages, topics, entities, and tasks.
+- User can inspect a selected node.
+- Graph does not require internet or hosted services.
+- Graph can be exported or persisted locally.
+
+### SEO-7: Opportunity Planning and Task Queue
+
+Convert audit findings and content gaps into prioritized execution tasks.
+
+| Key | Type | Summary | Priority | Status |
+| --- | --- | --- | --- | --- |
+| SEO-71 | Story | Generate prioritized SEO task list | P1 | Backlog |
+| SEO-72 | Story | Add impact and effort scoring | P1 | Backlog |
+| SEO-73 | Story | Add local Kanban-style opportunity board | P1 | Backlog |
+| SEO-74 | Story | Generate 30-day execution plan | P1 | Backlog |
+| SEO-75 | Task | Link tasks to pages and findings | P1 | Backlog |
+
+Acceptance criteria:
+
+- Tasks include title, type, impact, effort, evidence, status, and target URL.
+- User can move tasks through statuses.
+- 30-day plan is generated from prioritized tasks.
+- Tasks are connected to audit findings or content opportunities.
+
+### SEO-8: Content Brief Studio
+
+Generate high-quality, evidence-based briefs for new or refreshed pages.
+
+| Key | Type | Summary | Priority | Status |
+| --- | --- | --- | --- | --- |
+| SEO-81 | Story | Generate content brief from opportunity | P1 | Backlog |
+| SEO-82 | Story | Add AEO answer block suggestions | P1 | Backlog |
+| SEO-83 | Story | Add schema recommendations | P1 | Backlog |
+| SEO-84 | Story | Add internal link recommendations | P1 | Backlog |
+| SEO-85 | Story | Export brief as Markdown | P1 | Backlog |
+
+Acceptance criteria:
+
+- Brief includes page purpose, intent, outline, questions, entities, answer blocks, internal links, and schema suggestions.
+- Brief avoids generic content instructions.
+- Brief can be exported locally.
+- Brief links back to the source opportunity/task.
+
+## Post-MVP Epics
+
+### SEO-9: Backlink and Authority Radar
+
+Find authority opportunities from competitor links, local citations, and brand mentions.
+
+| Key | Type | Summary | Priority | Status |
+| --- | --- | --- | --- | --- |
+| SEO-91 | Spike | Evaluate backlink data sources | P2 | Backlog |
+| SEO-92 | Story | Store backlink opportunities | P2 | Backlog |
+| SEO-93 | Story | Add local citation gap checklist | P2 | Backlog |
+| SEO-94 | Story | Map authority tasks to target pages | P2 | Backlog |
+
+### SEO-10: Reports, Exports, and Obsidian Workflow
+
+Export audits, briefs, plans, and graph notes to local files.
+
+| Key | Type | Summary | Priority | Status |
+| --- | --- | --- | --- | --- |
+| SEO-101 | Story | Export audit report as Markdown | P2 | Backlog |
+| SEO-102 | Story | Export audit report as HTML | P2 | Backlog |
+| SEO-103 | Story | Export content briefs to Obsidian-compatible notes | P2 | Backlog |
+| SEO-104 | Story | Generate project summary report | P2 | Backlog |
+
+## Initial Sprint 1
+
+Goal: create the local application skeleton and first data loop.
+
+| Key | Summary | Priority | Status |
+| --- | --- | --- | --- |
+| SEO-11 | Choose final MVP stack and repo layout | P0 | Done |
+| SEO-12 | Scaffold local web UI | P0 | Review |
+| SEO-13 | Scaffold local API service | P0 | Review |
+| SEO-14 | Add SQLite project database | P0 | Review |
+| SEO-21 | Create project intake form | P0 | Backlog |
+| SEO-22 | Store business profile | P0 | Backlog |
+| SEO-31 | Evaluate crawler approach: HTTP crawler vs Playwright | P0 | Ready |
+
+Definition of done:
+
+- User can run the local app.
+- User can create and view one SEO project.
+- Data is stored locally in SQLite.
+- Next sprint can start on crawling.
+
+## Parking Lot
+
+- SERP API integration.
+- Google Search Console integration.
+- PageSpeed Insights integration.
+- Ahrefs/Semrush/DataForSEO integration.
+- Local LLM support.
+- PDF exports.
+- Screenshot-based page audits.
+- Automated outreach templates.
+- Chrome extension for live page capture.
