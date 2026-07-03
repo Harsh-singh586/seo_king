@@ -424,6 +424,8 @@ function App() {
   const [opportunities, setOpportunities] = useState<Record<number, Opportunity[]>>({});
   const [crawlingProjectId, setCrawlingProjectId] = useState<number | null>(null);
   const [activeSection, setActiveSection] = useState<string>("Dashboard");
+  const showAudit = activeSection === "Dashboard" || activeSection === "Audit";
+  const showOpportunities = activeSection === "Dashboard" || activeSection === "Opportunities";
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -894,6 +896,8 @@ function App() {
                       <span>{crawlRuns[project.id][0].pages_errored} errors</span>
                     </div>
                   ) : null}
+                  {showAudit ? (
+                    <>
                   {auditSummary ? (
                     <div className="score-panel">
                       <div className="score-main">
@@ -1102,6 +1106,10 @@ function App() {
                   ) : crawlRuns[project.id]?.[0] ? (
                     <p className="empty-state">No search engine bot access data for the latest crawl.</p>
                   ) : null}
+                    </>
+                  ) : null}
+                  {showOpportunities ? (
+                    <>
                   {topicResearch[project.id] &&
                   (topicResearch[project.id]!.zero_coverage_topics.length ||
                     topicResearch[project.id]!.missing_entities.length ||
@@ -1180,6 +1188,10 @@ function App() {
                   ) : crawlRuns[project.id]?.[0] ? (
                     <p className="empty-state">No opportunities found for the latest crawl.</p>
                   ) : null}
+                    </>
+                  ) : null}
+                  {showAudit ? (
+                    <>
                   {crawlPages[project.id]?.length ? (
                     <div className="page-inventory">
                       <div className="section-label">
@@ -1199,6 +1211,8 @@ function App() {
                         </div>
                       ))}
                     </div>
+                  ) : null}
+                    </>
                   ) : null}
                 </article>
                 );
