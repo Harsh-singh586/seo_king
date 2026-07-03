@@ -132,8 +132,8 @@ Evaluate whether pages are useful, answer-ready, entity-clear, and suitable for 
 | SEO-51 | Story | Detect page purpose and likely search intent | P1 | Review |
 | SEO-52 | Story | Score direct answer presence | P1 | Review |
 | SEO-53 | Story | Detect question headings and FAQ coverage | P1 | Review |
-| SEO-54 | Story | Score entity clarity and topical completeness | P1 | Ready |
-| SEO-55 | Story | Score evidence, citations, and original proof | P1 | Backlog |
+| SEO-54 | Story | Score entity clarity and topical completeness | P1 | Review |
+| SEO-55 | Story | Score evidence, citations, and original proof | P1 | Ready |
 | SEO-56 | Story | Check AI crawler access recommendations | P2 | Backlog |
 
 Acceptance criteria:

@@ -171,6 +171,24 @@ type PageFaqAnalysis = {
   created_at: string;
 };
 
+type PageEntityAnalysis = {
+  id: number;
+  crawl_run_id: number;
+  crawl_page_id: number;
+  url: string;
+  entity_score: number;
+  entity_grade: string;
+  primary_entity: string;
+  matched_services: string[];
+  matched_locations: string[];
+  schema_types: string[];
+  topic_terms: string[];
+  missing_entities: string[];
+  evidence: string[];
+  recommendations: string[];
+  created_at: string;
+};
+
 type CrawlForm = {
   max_pages: number;
   max_depth: number;
@@ -256,6 +274,12 @@ async function fetchProjectFaqAnalysis(projectId: number) {
   return (await response.json()) as PageFaqAnalysis[];
 }
 
+async function fetchProjectEntityAnalysis(projectId: number) {
+  const response = await fetch(`/api/projects/${projectId}/entity-analysis`);
+  if (!response.ok) throw new Error("Could not load entity analysis");
+  return (await response.json()) as PageEntityAnalysis[];
+}
+
 function App() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [form, setForm] = useState<ProjectForm>(emptyForm);
@@ -267,6 +291,7 @@ function App() {
   const [contentAnalyses, setContentAnalyses] = useState<Record<number, PageContentAnalysis[]>>({});
   const [answerAnalyses, setAnswerAnalyses] = useState<Record<number, PageAnswerAnalysis[]>>({});
   const [faqAnalyses, setFaqAnalyses] = useState<Record<number, PageFaqAnalysis[]>>({});
+  const [entityAnalyses, setEntityAnalyses] = useState<Record<number, PageEntityAnalysis[]>>({});
   const [crawlingProjectId, setCrawlingProjectId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -303,6 +328,15 @@ function App() {
     const total = latestFaqAnalyses.reduce((sum, analysis) => sum + analysis.faq_score, 0);
     return String(Math.round(total / latestFaqAnalyses.length));
   }, [latestFaqAnalyses]);
+  const latestEntityAnalyses = useMemo(
+    () => Object.values(entityAnalyses).flat(),
+    [entityAnalyses]
+  );
+  const averageEntityScore = useMemo(() => {
+    if (!latestEntityAnalyses.length) return "n/a";
+    const total = latestEntityAnalyses.reduce((sum, analysis) => sum + analysis.entity_score, 0);
+    return String(Math.round(total / latestEntityAnalyses.length));
+  }, [latestEntityAnalyses]);
 
   const metrics = useMemo(
     () => [
@@ -314,9 +348,17 @@ function App() {
       },
       { label: "Audit Score", value: averageAuditScore },
       { label: "Answer Score", value: averageAnswerScore },
-      { label: "FAQ Score", value: averageFaqScore }
+      { label: "FAQ Score", value: averageFaqScore },
+      { label: "Entity Score", value: averageEntityScore }
     ],
-    [averageAnswerScore, averageAuditScore, averageFaqScore, latestRuns, projects.length]
+    [
+      averageAnswerScore,
+      averageAuditScore,
+      averageEntityScore,
+      averageFaqScore,
+      latestRuns,
+      projects.length
+    ]
   );
 
   useEffect(() => {
@@ -377,6 +419,11 @@ function App() {
       items.map(async (project) => [project.id, await fetchProjectFaqAnalysis(project.id)] as const)
     );
     setFaqAnalyses(Object.fromEntries(faqEntries));
+
+    const entityEntries = await Promise.all(
+      items.map(async (project) => [project.id, await fetchProjectEntityAnalysis(project.id)] as const)
+    );
+    setEntityAnalyses(Object.fromEntries(entityEntries));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -431,6 +478,7 @@ function App() {
       const contentAnalysis = await fetchProjectContentAnalysis(project.id);
       const answerAnalysis = await fetchProjectAnswerAnalysis(project.id);
       const faqAnalysis = await fetchProjectFaqAnalysis(project.id);
+      const entityAnalysis = await fetchProjectEntityAnalysis(project.id);
       setCrawlRuns((current) => ({ ...current, [project.id]: [run, ...(current[project.id] ?? [])] }));
       setCrawlPages((current) => ({ ...current, [project.id]: pages }));
       setAuditFindings((current) => ({ ...current, [project.id]: findings }));
@@ -438,6 +486,7 @@ function App() {
       setContentAnalyses((current) => ({ ...current, [project.id]: contentAnalysis }));
       setAnswerAnalyses((current) => ({ ...current, [project.id]: answerAnalysis }));
       setFaqAnalyses((current) => ({ ...current, [project.id]: faqAnalysis }));
+      setEntityAnalyses((current) => ({ ...current, [project.id]: entityAnalysis }));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not start crawl");
     } finally {
@@ -760,6 +809,30 @@ function App() {
                             {analysis.covered_questions.length}/{analysis.expected_questions.length} expected questions covered
                           </strong>
                           <p>{analysis.missing_questions[0] || analysis.recommendations[0]}</p>
+                          <small>{analysis.url}</small>
+                        </article>
+                      ))}
+                    </div>
+                  ) : null}
+                  {entityAnalyses[project.id]?.length ? (
+                    <div className="entity-analysis">
+                      <div className="section-label">
+                        <strong>Entity Clarity</strong>
+                        <span>{entityAnalyses[project.id].length}</span>
+                      </div>
+                      {entityAnalyses[project.id].slice(0, 4).map((analysis) => (
+                        <article className="entity-row" data-grade={analysis.entity_grade} key={analysis.id}>
+                          <div>
+                            <span>{analysis.entity_score}</span>
+                            <span>{analysis.entity_grade}</span>
+                            <span>{analysis.schema_types.length} schema</span>
+                          </div>
+                          <strong>{analysis.primary_entity}</strong>
+                          <p>
+                            {analysis.missing_entities[0]
+                              ? `Missing: ${analysis.missing_entities.slice(0, 2).join(", ")}`
+                              : `Topics: ${analysis.topic_terms.slice(0, 4).join(", ")}`}
+                          </p>
                           <small>{analysis.url}</small>
                         </article>
                       ))}

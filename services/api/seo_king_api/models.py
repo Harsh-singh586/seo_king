@@ -155,3 +155,21 @@ class PageFaqAnalysis(BaseModel):
     evidence: list[str]
     recommendations: list[str]
     created_at: str
+
+
+class PageEntityAnalysis(BaseModel):
+    id: int
+    crawl_run_id: int
+    crawl_page_id: int
+    url: str
+    entity_score: int
+    entity_grade: str
+    primary_entity: str
+    matched_services: list[str]
+    matched_locations: list[str]
+    schema_types: list[str]
+    topic_terms: list[str]
+    missing_entities: list[str]
+    evidence: list[str]
+    recommendations: list[str]
+    created_at: str
