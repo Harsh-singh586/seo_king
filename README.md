@@ -204,4 +204,5 @@ The seed file can be removed after real application code exists.
 
 - [Jira-style tracker](docs/JIRA_TRACKER.md)
 - [Stack decision](docs/STACK_DECISION.md)
+- [Crawler decision](docs/CRAWLER_DECISION.md)
 - [SEO, AEO, and GEO research notes](README_RESEARCH.md)

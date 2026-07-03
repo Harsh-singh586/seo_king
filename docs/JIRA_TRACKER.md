@@ -32,7 +32,7 @@ Issue types:
 | --- | --- | --- | --- | --- |
 | SEO-1 | Epic | Local app foundation | P0 | In Progress |
 | SEO-2 | Epic | Business and project intake | P0 | In Progress |
-| SEO-3 | Epic | Website crawler and page inventory | P0 | Ready |
+| SEO-3 | Epic | Website crawler and page inventory | P0 | In Progress |
 | SEO-4 | Epic | Technical SEO audit engine | P1 | Backlog |
 | SEO-5 | Epic | Content quality, AEO, and GEO analysis | P1 | Backlog |
 | SEO-6 | Epic | SEO knowledge graph and visualization | P1 | Backlog |
@@ -89,8 +89,8 @@ Crawl a website and create a structured inventory of pages, links, and metadata.
 
 | Key | Type | Summary | Priority | Status |
 | --- | --- | --- | --- | --- |
-| SEO-31 | Spike | Evaluate crawler approach: HTTP crawler vs Playwright | P0 | Ready |
-| SEO-32 | Story | Crawl a domain with depth and page limits | P0 | Backlog |
+| SEO-31 | Spike | Evaluate crawler approach: HTTP crawler vs Playwright | P0 | Done |
+| SEO-32 | Story | Crawl a domain with depth and page limits | P0 | Ready |
 | SEO-33 | Story | Extract title, description, headings, canonical, robots, schema, and links | P0 | Backlog |
 | SEO-34 | Story | Store crawl runs and page snapshots | P0 | Backlog |
 | SEO-35 | Story | Build page inventory UI | P1 | Backlog |
@@ -236,7 +236,8 @@ Goal: create the local application skeleton and first data loop.
 | SEO-14 | Add SQLite project database | P0 | Review |
 | SEO-21 | Create project intake form | P0 | Review |
 | SEO-22 | Store business profile | P0 | Backlog |
-| SEO-31 | Evaluate crawler approach: HTTP crawler vs Playwright | P0 | Ready |
+| SEO-31 | Evaluate crawler approach: HTTP crawler vs Playwright | P0 | Done |
+| SEO-32 | Crawl a domain with depth and page limits | P0 | Ready |
 
 Definition of done:
 
