@@ -189,6 +189,21 @@ SCHEMA: tuple[str, ...] = (
       FOREIGN KEY(crawl_page_id) REFERENCES crawl_pages(id) ON DELETE CASCADE
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS ai_crawler_access (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      crawl_run_id INTEGER NOT NULL,
+      domain TEXT NOT NULL,
+      robots_txt_found INTEGER NOT NULL DEFAULT 0,
+      oai_searchbot_allowed INTEGER NOT NULL DEFAULT 1,
+      gptbot_allowed INTEGER NOT NULL DEFAULT 1,
+      chatgpt_user_allowed INTEGER NOT NULL DEFAULT 1,
+      evidence_json TEXT NOT NULL DEFAULT '[]',
+      recommendations_json TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(crawl_run_id) REFERENCES crawl_runs(id) ON DELETE CASCADE
+    )
+    """,
 )
 
 

@@ -201,3 +201,16 @@ class PageEvidenceAnalysis(BaseModel):
     evidence: list[str]
     recommendations: list[str]
     created_at: str
+
+
+class AiCrawlerAccess(BaseModel):
+    id: int
+    crawl_run_id: int
+    domain: str
+    robots_txt_found: bool
+    oai_searchbot_allowed: bool
+    gptbot_allowed: bool
+    chatgpt_user_allowed: bool
+    evidence: list[str]
+    recommendations: list[str]
+    created_at: str

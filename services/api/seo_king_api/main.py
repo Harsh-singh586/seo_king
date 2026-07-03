@@ -2,6 +2,7 @@ import json
 
 from fastapi import FastAPI, HTTPException
 
+from .ai_crawler_analysis import analyze_ai_crawler_access, save_ai_crawler_access
 from .answer_analysis import analyze_answer_readiness, save_answer_readiness
 from .audit import analyze_audit_findings, save_audit_findings
 from .config import get_settings
@@ -12,6 +13,7 @@ from .entity_analysis import analyze_entity_clarity, save_entity_clarity
 from .evidence_analysis import analyze_evidence, save_evidence_analysis
 from .faq_analysis import analyze_faq_coverage, save_faq_coverage
 from .models import (
+    AiCrawlerAccess,
     AuditFinding,
     AuditSummary,
     CrawlPage,
@@ -149,6 +151,17 @@ def serialize_page_evidence_analysis(row) -> PageEvidenceAnalysis:
     return PageEvidenceAnalysis(**data)
 
 
+def serialize_ai_crawler_access(row) -> AiCrawlerAccess:
+    data = row_to_dict(row)
+    data["robots_txt_found"] = bool(data["robots_txt_found"])
+    data["oai_searchbot_allowed"] = bool(data["oai_searchbot_allowed"])
+    data["gptbot_allowed"] = bool(data["gptbot_allowed"])
+    data["chatgpt_user_allowed"] = bool(data["chatgpt_user_allowed"])
+    data["evidence"] = load_json(data.pop("evidence_json"), [])
+    data["recommendations"] = load_json(data.pop("recommendations_json"), [])
+    return AiCrawlerAccess(**data)
+
+
 def load_page_content_analysis_rows(connection, crawl_run_id: int):
     return connection.execute(
         """
@@ -207,6 +220,13 @@ def load_page_evidence_analysis_rows(connection, crawl_run_id: int):
         """,
         (crawl_run_id,),
     ).fetchall()
+
+
+def load_ai_crawler_access_row(connection, crawl_run_id: int):
+    return connection.execute(
+        "SELECT * FROM ai_crawler_access WHERE crawl_run_id = ? ORDER BY id DESC LIMIT 1",
+        (crawl_run_id,),
+    ).fetchone()
 
 
 @app.get("/health")
@@ -279,6 +299,8 @@ def create_crawl_run(project_id: int, payload: CrawlRunCreate) -> CrawlRun:
         save_entity_clarity(connection, crawl_run_id, entity_analyses)
         evidence_analyses = analyze_evidence(connection, crawl_run_id)
         save_evidence_analysis(connection, crawl_run_id, evidence_analyses)
+        ai_crawler_access = analyze_ai_crawler_access(connection, crawl_run_id)
+        save_ai_crawler_access(connection, crawl_run_id, ai_crawler_access)
         connection.commit()
         row = connection.execute("SELECT * FROM crawl_runs WHERE id = ?", (crawl_run_id,)).fetchone()
 
@@ -374,6 +396,16 @@ def list_crawl_evidence_analysis(crawl_run_id: int) -> list[PageEvidenceAnalysis
             raise HTTPException(status_code=404, detail="Crawl run not found")
         rows = load_page_evidence_analysis_rows(connection, crawl_run_id)
     return [serialize_page_evidence_analysis(row) for row in rows]
+
+
+@app.get("/crawl-runs/{crawl_run_id}/ai-crawler-access", response_model=AiCrawlerAccess | None)
+def get_crawl_ai_crawler_access(crawl_run_id: int) -> AiCrawlerAccess | None:
+    with connect(settings.database_path) as connection:
+        crawl_run = connection.execute("SELECT id FROM crawl_runs WHERE id = ?", (crawl_run_id,)).fetchone()
+        if crawl_run is None:
+            raise HTTPException(status_code=404, detail="Crawl run not found")
+        row = load_ai_crawler_access_row(connection, crawl_run_id)
+    return serialize_ai_crawler_access(row) if row else None
 
 
 @app.get("/crawl-runs/{crawl_run_id}/audit-findings", response_model=list[AuditFinding])
@@ -488,3 +520,16 @@ def list_project_evidence_analysis(project_id: int) -> list[PageEvidenceAnalysis
             return []
         rows = load_page_evidence_analysis_rows(connection, latest_run["id"])
     return [serialize_page_evidence_analysis(row) for row in rows]
+
+
+@app.get("/projects/{project_id}/ai-crawler-access", response_model=AiCrawlerAccess | None)
+def get_project_ai_crawler_access(project_id: int) -> AiCrawlerAccess | None:
+    with connect(settings.database_path) as connection:
+        project = connection.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if project is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+        latest_run = latest_crawl_run_for_project(connection, project_id)
+        if latest_run is None:
+            return None
+        row = load_ai_crawler_access_row(connection, latest_run["id"])
+    return serialize_ai_crawler_access(row) if row else None
