@@ -74,3 +74,38 @@ class AuditFinding(BaseModel):
     evidence: str
     recommendation: str
     created_at: str
+
+
+class AuditScoreEvidence(BaseModel):
+    category: str
+    severity: str
+    title: str
+    url: str
+    evidence: str
+    penalty: int
+
+
+class AuditCategoryScore(BaseModel):
+    category: str
+    score: int
+    grade: str
+    finding_count: int
+    penalty: int
+    severity_counts: dict[str, int]
+    top_evidence: list[AuditScoreEvidence]
+
+
+class AuditSummary(BaseModel):
+    crawl_run_id: int
+    project_id: int
+    overall_score: int
+    grade: str
+    finding_count: int
+    penalty: int
+    pages_discovered: int
+    pages_fetched: int
+    pages_skipped: int
+    pages_errored: int
+    severity_counts: dict[str, int]
+    category_scores: list[AuditCategoryScore]
+    top_evidence: list[AuditScoreEvidence]

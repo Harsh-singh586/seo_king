@@ -34,7 +34,7 @@ Issue types:
 | SEO-2 | Epic | Business and project intake | P0 | In Progress |
 | SEO-3 | Epic | Website crawler and page inventory | P0 | In Progress |
 | SEO-4 | Epic | Technical SEO audit engine | P1 | In Progress |
-| SEO-5 | Epic | Content quality, AEO, and GEO analysis | P1 | Backlog |
+| SEO-5 | Epic | Content quality, AEO, and GEO analysis | P1 | In Progress |
 | SEO-6 | Epic | SEO knowledge graph and visualization | P1 | Backlog |
 | SEO-7 | Epic | Opportunity planning and task queue | P1 | Backlog |
 | SEO-8 | Epic | Content brief studio | P1 | Backlog |
@@ -114,7 +114,7 @@ Analyze crawled pages for technical SEO, crawlability, and indexability issues.
 | SEO-43 | Story | Implement canonical checks | P1 | Review |
 | SEO-44 | Story | Implement internal link and orphan page checks | P1 | Review |
 | SEO-45 | Story | Implement broken link checks | P1 | Review |
-| SEO-46 | Task | Add audit scoring model with evidence | P1 | Ready |
+| SEO-46 | Task | Add audit scoring model with evidence | P1 | Review |
 
 Acceptance criteria:
 
@@ -129,7 +129,7 @@ Evaluate whether pages are useful, answer-ready, entity-clear, and suitable for 
 
 | Key | Type | Summary | Priority | Status |
 | --- | --- | --- | --- | --- |
-| SEO-51 | Story | Detect page purpose and likely search intent | P1 | Backlog |
+| SEO-51 | Story | Detect page purpose and likely search intent | P1 | Ready |
 | SEO-52 | Story | Score direct answer presence | P1 | Backlog |
 | SEO-53 | Story | Detect question headings and FAQ coverage | P1 | Backlog |
 | SEO-54 | Story | Score entity clarity and topical completeness | P1 | Backlog |

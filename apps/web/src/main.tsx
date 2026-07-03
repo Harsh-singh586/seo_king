@@ -6,6 +6,7 @@ import {
   FileText,
   GitBranch,
   Globe2,
+  Gauge,
   ListChecks,
   Network,
   Search,
@@ -89,6 +90,41 @@ type AuditFinding = {
   created_at: string;
 };
 
+type AuditScoreEvidence = {
+  category: string;
+  severity: string;
+  title: string;
+  url: string;
+  evidence: string;
+  penalty: number;
+};
+
+type AuditCategoryScore = {
+  category: string;
+  score: number;
+  grade: string;
+  finding_count: number;
+  penalty: number;
+  severity_counts: Record<string, number>;
+  top_evidence: AuditScoreEvidence[];
+};
+
+type AuditSummary = {
+  crawl_run_id: number;
+  project_id: number;
+  overall_score: number;
+  grade: string;
+  finding_count: number;
+  penalty: number;
+  pages_discovered: number;
+  pages_fetched: number;
+  pages_skipped: number;
+  pages_errored: number;
+  severity_counts: Record<string, number>;
+  category_scores: AuditCategoryScore[];
+  top_evidence: AuditScoreEvidence[];
+};
+
 type CrawlForm = {
   max_pages: number;
   max_depth: number;
@@ -150,6 +186,12 @@ async function fetchProjectAuditFindings(projectId: number) {
   return (await response.json()) as AuditFinding[];
 }
 
+async function fetchProjectAuditSummary(projectId: number) {
+  const response = await fetch(`/api/projects/${projectId}/audit-summary`);
+  if (!response.ok) throw new Error("Could not load audit summary");
+  return (await response.json()) as AuditSummary | null;
+}
+
 function App() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [form, setForm] = useState<ProjectForm>(emptyForm);
@@ -157,6 +199,7 @@ function App() {
   const [crawlRuns, setCrawlRuns] = useState<Record<number, CrawlRun[]>>({});
   const [crawlPages, setCrawlPages] = useState<Record<number, CrawlPage[]>>({});
   const [auditFindings, setAuditFindings] = useState<Record<number, AuditFinding[]>>({});
+  const [auditSummaries, setAuditSummaries] = useState<Record<number, AuditSummary | null>>({});
   const [crawlingProjectId, setCrawlingProjectId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -166,10 +209,15 @@ function App() {
     () => Object.values(crawlRuns).flatMap((runs) => runs.slice(0, 1)),
     [crawlRuns]
   );
-  const latestFindings = useMemo(
-    () => Object.values(auditFindings).flat(),
-    [auditFindings]
+  const latestSummaries = useMemo(
+    () => Object.values(auditSummaries).filter((summary): summary is AuditSummary => Boolean(summary)),
+    [auditSummaries]
   );
+  const averageAuditScore = useMemo(() => {
+    if (!latestSummaries.length) return "n/a";
+    const total = latestSummaries.reduce((sum, summary) => sum + summary.overall_score, 0);
+    return String(Math.round(total / latestSummaries.length));
+  }, [latestSummaries]);
 
   const metrics = useMemo(
     () => [
@@ -179,9 +227,9 @@ function App() {
         label: "Pages Fetched",
         value: String(latestRuns.reduce((total, run) => total + run.pages_fetched, 0))
       },
-      { label: "Audit Findings", value: String(latestFindings.length) }
+      { label: "Audit Score", value: averageAuditScore }
     ],
-    [latestFindings.length, latestRuns, projects.length]
+    [averageAuditScore, latestRuns, projects.length]
   );
 
   useEffect(() => {
@@ -222,6 +270,11 @@ function App() {
       items.map(async (project) => [project.id, await fetchProjectAuditFindings(project.id)] as const)
     );
     setAuditFindings(Object.fromEntries(findingEntries));
+
+    const summaryEntries = await Promise.all(
+      items.map(async (project) => [project.id, await fetchProjectAuditSummary(project.id)] as const)
+    );
+    setAuditSummaries(Object.fromEntries(summaryEntries));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -272,9 +325,11 @@ function App() {
       const run = (await response.json()) as CrawlRun;
       const pages = await fetchCrawlPages(run.id);
       const findings = await fetchProjectAuditFindings(project.id);
+      const summary = await fetchProjectAuditSummary(project.id);
       setCrawlRuns((current) => ({ ...current, [project.id]: [run, ...(current[project.id] ?? [])] }));
       setCrawlPages((current) => ({ ...current, [project.id]: pages }));
       setAuditFindings((current) => ({ ...current, [project.id]: findings }));
+      setAuditSummaries((current) => ({ ...current, [project.id]: summary }));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not start crawl");
     } finally {
@@ -409,7 +464,9 @@ function App() {
               <p className="empty-state">No projects yet. Add the first business to begin.</p>
             ) : null}
             <div className="project-list">
-              {projects.map((project) => (
+              {projects.map((project) => {
+                const auditSummary = auditSummaries[project.id];
+                return (
                 <article className="project-card" key={project.id}>
                   <div>
                     <h3>{project.name}</h3>
@@ -487,6 +544,37 @@ function App() {
                       <span>{crawlRuns[project.id][0].pages_errored} errors</span>
                     </div>
                   ) : null}
+                  {auditSummary ? (
+                    <div className="score-panel">
+                      <div className="score-main">
+                        <div className="score-ring" data-grade={auditSummary.grade}>
+                          <Gauge size={18} aria-hidden="true" />
+                          <strong>{auditSummary.overall_score}</strong>
+                        </div>
+                        <div>
+                          <span>Audit Score</span>
+                          <strong>Grade {auditSummary.grade}</strong>
+                          <small>
+                            {auditSummary.finding_count} finding(s), {auditSummary.penalty} penalty point(s)
+                          </small>
+                        </div>
+                      </div>
+                      {auditSummary.top_evidence[0] ? (
+                        <p>{auditSummary.top_evidence[0].severity}: {auditSummary.top_evidence[0].title}</p>
+                      ) : (
+                        <p>No scored issues found in the latest crawl.</p>
+                      )}
+                      {auditSummary.category_scores.length ? (
+                        <div className="category-score-list">
+                          {auditSummary.category_scores.slice(0, 4).map((categoryScore) => (
+                            <span key={categoryScore.category}>
+                              {categoryScore.category} {categoryScore.score}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
                   {auditFindings[project.id]?.length ? (
                     <div className="audit-findings">
                       <div className="section-label">
@@ -528,7 +616,8 @@ function App() {
                     </div>
                   ) : null}
                 </article>
-              ))}
+                );
+              })}
             </div>
           </div>
         </section>

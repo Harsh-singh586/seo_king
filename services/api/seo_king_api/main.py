@@ -6,7 +6,16 @@ from .audit import analyze_audit_findings, save_audit_findings
 from .config import get_settings
 from .crawler import run_crawl
 from .database import connect, initialize_database, join_lines, row_to_dict, split_lines
-from .models import AuditFinding, CrawlPage, CrawlRun, CrawlRunCreate, Project, ProjectCreate
+from .models import (
+    AuditFinding,
+    AuditSummary,
+    CrawlPage,
+    CrawlRun,
+    CrawlRunCreate,
+    Project,
+    ProjectCreate,
+)
+from .scoring import summarize_audit
 
 settings = get_settings()
 initialize_database(settings.database_path)
@@ -48,6 +57,37 @@ def serialize_crawl_page(row) -> CrawlPage:
 
 def serialize_audit_finding(row) -> AuditFinding:
     return AuditFinding(**row_to_dict(row))
+
+
+def load_audit_finding_rows(connection, crawl_run_id: int):
+    return connection.execute(
+        """
+        SELECT *
+        FROM audit_findings
+        WHERE crawl_run_id = ?
+        ORDER BY
+          CASE severity
+            WHEN 'critical' THEN 1
+            WHEN 'high' THEN 2
+            WHEN 'medium' THEN 3
+            WHEN 'low' THEN 4
+            ELSE 5
+          END,
+          id ASC
+        """,
+        (crawl_run_id,),
+    ).fetchall()
+
+
+def latest_crawl_run_for_project(connection, project_id: int):
+    return connection.execute(
+        "SELECT * FROM crawl_runs WHERE project_id = ? ORDER BY started_at DESC, id DESC LIMIT 1",
+        (project_id,),
+    ).fetchone()
+
+
+def serialize_audit_summary(crawl_run, finding_rows) -> AuditSummary:
+    return AuditSummary(**summarize_audit(crawl_run, finding_rows))
 
 
 @app.get("/health")
@@ -163,24 +203,21 @@ def list_crawl_audit_findings(crawl_run_id: int) -> list[AuditFinding]:
         crawl_run = connection.execute("SELECT id FROM crawl_runs WHERE id = ?", (crawl_run_id,)).fetchone()
         if crawl_run is None:
             raise HTTPException(status_code=404, detail="Crawl run not found")
-        rows = connection.execute(
-            """
-            SELECT *
-            FROM audit_findings
-            WHERE crawl_run_id = ?
-            ORDER BY
-              CASE severity
-                WHEN 'critical' THEN 1
-                WHEN 'high' THEN 2
-                WHEN 'medium' THEN 3
-                WHEN 'low' THEN 4
-                ELSE 5
-              END,
-              id ASC
-            """,
-            (crawl_run_id,),
-        ).fetchall()
+        rows = load_audit_finding_rows(connection, crawl_run_id)
     return [serialize_audit_finding(row) for row in rows]
+
+
+@app.get("/crawl-runs/{crawl_run_id}/audit-summary", response_model=AuditSummary)
+def get_crawl_audit_summary(crawl_run_id: int) -> AuditSummary:
+    with connect(settings.database_path) as connection:
+        crawl_run = connection.execute(
+            "SELECT * FROM crawl_runs WHERE id = ?",
+            (crawl_run_id,),
+        ).fetchone()
+        if crawl_run is None:
+            raise HTTPException(status_code=404, detail="Crawl run not found")
+        rows = load_audit_finding_rows(connection, crawl_run_id)
+    return serialize_audit_summary(crawl_run, rows)
 
 
 @app.get("/projects/{project_id}/audit-findings", response_model=list[AuditFinding])
@@ -189,27 +226,21 @@ def list_project_audit_findings(project_id: int) -> list[AuditFinding]:
         project = connection.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
         if project is None:
             raise HTTPException(status_code=404, detail="Project not found")
-        latest_run = connection.execute(
-            "SELECT id FROM crawl_runs WHERE project_id = ? ORDER BY started_at DESC, id DESC LIMIT 1",
-            (project_id,),
-        ).fetchone()
+        latest_run = latest_crawl_run_for_project(connection, project_id)
         if latest_run is None:
             return []
-        rows = connection.execute(
-            """
-            SELECT *
-            FROM audit_findings
-            WHERE crawl_run_id = ?
-            ORDER BY
-              CASE severity
-                WHEN 'critical' THEN 1
-                WHEN 'high' THEN 2
-                WHEN 'medium' THEN 3
-                WHEN 'low' THEN 4
-                ELSE 5
-              END,
-              id ASC
-            """,
-            (latest_run["id"],),
-        ).fetchall()
+        rows = load_audit_finding_rows(connection, latest_run["id"])
     return [serialize_audit_finding(row) for row in rows]
+
+
+@app.get("/projects/{project_id}/audit-summary", response_model=AuditSummary | None)
+def get_project_audit_summary(project_id: int) -> AuditSummary | None:
+    with connect(settings.database_path) as connection:
+        project = connection.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if project is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+        latest_run = latest_crawl_run_for_project(connection, project_id)
+        if latest_run is None:
+            return None
+        rows = load_audit_finding_rows(connection, latest_run["id"])
+    return serialize_audit_summary(latest_run, rows)
