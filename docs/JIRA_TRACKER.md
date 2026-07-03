@@ -214,10 +214,17 @@ Find authority opportunities from competitor links, local citations, and brand m
 
 | Key | Type | Summary | Priority | Status |
 | --- | --- | --- | --- | --- |
-| SEO-91 | Spike | Evaluate backlink data sources | P2 | Backlog |
+| SEO-91 | Spike | Evaluate backlink data sources | P2 | Done |
 | SEO-92 | Story | Store backlink opportunities | P2 | Backlog |
 | SEO-93 | Story | Add local citation gap checklist | P2 | Backlog |
 | SEO-94 | Story | Map authority tasks to target pages | P2 | Backlog |
+
+SEO-91 findings (2026-07-04): real backlink discovery structurally requires either a paid
+third-party link index (Ahrefs/Semrush/DataForSEO/SE Ranking/Moz - realistic budget $50-400/mo,
+free tiers are sandbox-grade only) or a self-hosted Common Crawl pipeline (free, but monthly
+snapshots, real coverage gaps, and a disproportionate infra build - S3 + an index/query layer -
+for this app's local-only design). Decision: leave SEO-9 alone for now rather than force a
+compromise build; SEO-92/93/94 stay Backlog pending a future decision to budget for a paid API.
 
 ### SEO-10: Reports, Exports, and Obsidian Workflow
 

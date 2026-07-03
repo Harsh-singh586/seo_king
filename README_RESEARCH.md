@@ -571,9 +571,33 @@ SEO King should find:
 
 Backlinks should be evaluated for relevance and trust, not just volume.
 
+### Data sourcing reality (SEO-91 spike, 2026-07)
+
+Finding who links to a given site is structurally different from every other analysis in this
+app: it cannot be derived from crawling the target site itself, since a backlink is discovered on
+someone else's page, not the target's. Two real options exist:
+
+- **Paid third-party link index** (Ahrefs, Semrush, DataForSEO, SE Ranking, Moz) - each has
+  already crawled a large share of the web and sells API access to its own link graph. Free tiers
+  exist but are sandbox-grade (e.g. Moz Mozscape: 1 request/10s, 50 rows/month), not usable for a
+  real feature. A realistic budget for production use is $50-400/month.
+- **Common Crawl** - a free, open, public monthly web crawl (~3 billion pages) hosted on AWS S3.
+  WAT files contain page-level link graphs, and Common Crawl also publishes pre-built host- and
+  domain-level link graphs directly. No API key required. The real cost is infrastructure, not
+  money: monthly (not real-time) snapshots, meaningful coverage gaps for smaller/newer sites, and
+  querying it at any useful scale needs an S3 + index/query layer (e.g. Athena) - a genuinely
+  disproportionate build relative to this app's local-only, low-friction design.
+
+Decision: neither option fits the project as-is without a deliberate tradeoff the user has to
+choose (pay for an API, or take on a Common Crawl infrastructure project). SEO-9's backlink-data
+stories (SEO-92/93/94) stay in Backlog pending that decision rather than forcing a compromise
+build.
+
 Source:
 
 - https://developers.google.com/search/docs/appearance/ranking-systems-guide
+- https://commoncrawl.org/
+- https://dataforseo.com/blog/backlink-api-comparison-dataforseo-ahrefs-semrush
 
 ## Schema and Structured Data
 
