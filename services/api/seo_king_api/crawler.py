@@ -53,6 +53,10 @@ SKIP_PATH_PARTS = {
     "signup",
     "wp-admin",
 }
+# Common SPA framework mount points. A page whose body is essentially just one
+# of these plus bundled scripts and very little extracted text is a strong
+# signal that content is rendered client-side rather than actually thin.
+JS_MOUNT_IDS = {"root", "app", "app-root", "__next", "___next", "___gatsby", "__nuxt"}
 
 
 @dataclass
@@ -68,6 +72,8 @@ class ExtractedPage:
     open_graph: dict[str, str] = field(default_factory=dict)
     extracted_text: str = ""
     word_count: int = 0
+    js_mount_point: str = ""
+    script_tag_count: int = 0
 
 
 class SeoHtmlParser(HTMLParser):
@@ -89,6 +95,10 @@ class SeoHtmlParser(HTMLParser):
 
         if tag in {"script", "style", "noscript"}:
             self.skip_text_depth += 1
+
+        element_id = attrs_map.get("id", "").lower()
+        if not self.page.js_mount_point and element_id in JS_MOUNT_IDS:
+            self.page.js_mount_point = element_id
 
         if tag == "title":
             self.current_heading = "title"
@@ -125,6 +135,8 @@ class SeoHtmlParser(HTMLParser):
             self.current_script_type = attrs_map.get("type", "").lower()
             if self.current_script_type == "application/ld+json":
                 self.current_script_parts = []
+            elif attrs_map.get("src", "").strip():
+                self.page.script_tag_count += 1
 
     def handle_endtag(self, tag: str) -> None:
         tag = tag.lower()
@@ -283,10 +295,12 @@ def save_page(connection, crawl_run_id: int, page: dict) -> int:
           open_graph_json,
           extracted_text,
           word_count,
+          js_mount_point,
+          script_tag_count,
           error,
           skip_reason
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             crawl_run_id,
@@ -309,6 +323,8 @@ def save_page(connection, crawl_run_id: int, page: dict) -> int:
             json.dumps(page.get("open_graph", {})),
             page.get("extracted_text", ""),
             page.get("word_count", 0),
+            page.get("js_mount_point", ""),
+            page.get("script_tag_count", 0),
             page.get("error", ""),
             page.get("skip_reason", ""),
         ),
@@ -423,6 +439,8 @@ def run_crawl(connection, project_id: int, start_url: str, max_pages: int, max_d
                             "open_graph": extracted.open_graph,
                             "extracted_text": extracted.extracted_text,
                             "word_count": extracted.word_count,
+                            "js_mount_point": extracted.js_mount_point,
+                            "script_tag_count": extracted.script_tag_count,
                         }
                     )
                     save_links(connection, crawl_run_id, final_url, extracted.links, root_host, queued_targets)

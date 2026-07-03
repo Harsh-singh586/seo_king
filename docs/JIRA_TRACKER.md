@@ -32,7 +32,7 @@ Issue types:
 | --- | --- | --- | --- | --- |
 | SEO-1 | Epic | Local app foundation | P0 | Done |
 | SEO-2 | Epic | Business and project intake | P0 | Done |
-| SEO-3 | Epic | Website crawler and page inventory | P0 | In Progress |
+| SEO-3 | Epic | Website crawler and page inventory | P0 | Done |
 | SEO-4 | Epic | Technical SEO audit engine | P1 | Done |
 | SEO-5 | Epic | Content quality, AEO, and GEO analysis | P1 | In Progress |
 | SEO-6 | Epic | SEO knowledge graph and visualization | P1 | Backlog |
@@ -95,7 +95,7 @@ Crawl a website and create a structured inventory of pages, links, and metadata.
 | SEO-34 | Story | Store crawl runs and page snapshots | P0 | Done |
 | SEO-35 | Story | Build page inventory UI | P1 | Done |
 | SEO-36 | Task | Respect robots.txt by default | P1 | Done |
-| SEO-37 | Story | Flag pages likely requiring JavaScript rendering | P1 | Ready |
+| SEO-37 | Story | Flag pages likely requiring JavaScript rendering | P1 | Done |
 
 Acceptance criteria:
 

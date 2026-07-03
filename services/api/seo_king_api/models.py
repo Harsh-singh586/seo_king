@@ -68,6 +68,8 @@ class CrawlPage(BaseModel):
     open_graph: dict[str, str]
     extracted_text: str
     word_count: int
+    js_mount_point: str
+    script_tag_count: int
     error: str
     skip_reason: str
     created_at: str

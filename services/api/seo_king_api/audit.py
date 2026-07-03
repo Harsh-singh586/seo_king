@@ -194,7 +194,20 @@ def analyze_indexability(connection, crawl_run_id: int) -> list[dict]:
                     "Confirm this is intentional. If the page should rank independently, use a self-referencing canonical.",
                 )
 
-            if word_count == 0:
+            if word_count < 100 and page["js_mount_point"] and page["script_tag_count"] > 0:
+                add_finding(
+                    findings,
+                    page,
+                    "js_rendering_required",
+                    "medium",
+                    "Page may require JavaScript rendering",
+                    f"{url} has only {word_count} extracted word(s) alongside a JS mount point "
+                    f"(#{page['js_mount_point']}) and {page['script_tag_count']} bundled script tag(s), "
+                    "suggesting content is rendered client-side rather than actually thin.",
+                    "Add server-side rendering, static prerendering, or a headless-browser crawl mode "
+                    "so this content is visible to crawlers that do not execute JavaScript.",
+                )
+            elif word_count == 0:
                 add_finding(
                     findings,
                     page,

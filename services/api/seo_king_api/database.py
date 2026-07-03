@@ -56,6 +56,8 @@ SCHEMA: tuple[str, ...] = (
       open_graph_json TEXT NOT NULL DEFAULT '{}',
       extracted_text TEXT NOT NULL DEFAULT '',
       word_count INTEGER NOT NULL DEFAULT 0,
+      js_mount_point TEXT NOT NULL DEFAULT '',
+      script_tag_count INTEGER NOT NULL DEFAULT 0,
       error TEXT NOT NULL DEFAULT '',
       skip_reason TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -230,10 +232,21 @@ def connect(database_path: Path) -> sqlite3.Connection:
     return connection
 
 
+MIGRATIONS: tuple[tuple[str, str, str], ...] = (
+    ("crawl_pages", "js_mount_point", "TEXT NOT NULL DEFAULT ''"),
+    ("crawl_pages", "script_tag_count", "INTEGER NOT NULL DEFAULT 0"),
+)
+
+
 def initialize_database(database_path: Path) -> None:
     with connect(database_path) as connection:
         for statement in SCHEMA:
             connection.execute(statement)
+        for table, column, definition in MIGRATIONS:
+            try:
+                connection.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+            except sqlite3.OperationalError:
+                pass
         connection.commit()
 
 
