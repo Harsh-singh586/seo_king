@@ -31,7 +31,7 @@ Issue types:
 | Key | Type | Summary | Priority | Status |
 | --- | --- | --- | --- | --- |
 | SEO-1 | Epic | Local app foundation | P0 | In Progress |
-| SEO-2 | Epic | Business and project intake | P0 | Ready |
+| SEO-2 | Epic | Business and project intake | P0 | In Progress |
 | SEO-3 | Epic | Website crawler and page inventory | P0 | Ready |
 | SEO-4 | Epic | Technical SEO audit engine | P1 | Backlog |
 | SEO-5 | Epic | Content quality, AEO, and GEO analysis | P1 | Backlog |
@@ -70,8 +70,8 @@ Capture the core context needed to audit and plan SEO work.
 
 | Key | Type | Summary | Priority | Status |
 | --- | --- | --- | --- | --- |
-| SEO-21 | Story | Create project intake form | P0 | Backlog |
-| SEO-22 | Story | Store business profile | P0 | Backlog |
+| SEO-21 | Story | Create project intake form | P0 | Review |
+| SEO-22 | Story | Store business profile | P0 | Review |
 | SEO-23 | Story | Store target locations and services | P0 | Backlog |
 | SEO-24 | Story | Store competitor domains | P1 | Backlog |
 | SEO-25 | Task | Define project data validation rules | P1 | Backlog |
@@ -234,7 +234,7 @@ Goal: create the local application skeleton and first data loop.
 | SEO-12 | Scaffold local web UI | P0 | Review |
 | SEO-13 | Scaffold local API service | P0 | Review |
 | SEO-14 | Add SQLite project database | P0 | Review |
-| SEO-21 | Create project intake form | P0 | Backlog |
+| SEO-21 | Create project intake form | P0 | Review |
 | SEO-22 | Store business profile | P0 | Backlog |
 | SEO-31 | Evaluate crawler approach: HTTP crawler vs Playwright | P0 | Ready |
 

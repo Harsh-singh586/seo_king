@@ -19,6 +19,10 @@ button {
   font: inherit;
 }
 
+a {
+  color: inherit;
+}
+
 .app-shell {
   min-height: 100vh;
   display: grid;
@@ -135,6 +139,7 @@ h2 {
   padding: 0 14px;
   cursor: pointer;
   font-weight: 700;
+  text-decoration: none;
 }
 
 .metrics-grid {
@@ -188,26 +193,121 @@ h2 {
   font-size: 13px;
 }
 
-.task-list {
+.project-form,
+.project-list {
   display: grid;
-  gap: 8px;
+  gap: 12px;
 }
 
-.task-list button {
+.project-form label {
+  display: grid;
+  gap: 6px;
+}
+
+.project-form label span {
+  color: #5c6f76;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.project-form input,
+.project-form textarea {
+  width: 100%;
+  border: 1px solid #cfdadd;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #172026;
+  font: inherit;
+  padding: 10px 12px;
+  resize: vertical;
+}
+
+.project-form input {
+  min-height: 42px;
+}
+
+.project-form input:focus,
+.project-form textarea:focus {
+  border-color: #2f7d79;
+  box-shadow: 0 0 0 3px rgba(47, 125, 121, 0.16);
+  outline: 0;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.form-error {
+  margin: 0;
+  color: #a33434;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.form-submit {
+  justify-self: start;
+}
+
+.form-submit:disabled {
+  cursor: wait;
+  opacity: 0.72;
+}
+
+.empty-state {
+  color: #5c6f76;
+  margin: 0;
+}
+
+.project-card {
   border: 1px solid #dfe7e9;
   border-radius: 8px;
   background: #fbfcfc;
-  min-height: 48px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0 12px;
-  cursor: pointer;
-  color: #172026;
+  padding: 14px;
+  display: grid;
+  gap: 10px;
 }
 
-.task-list span {
+.project-card h3,
+.project-card p {
+  margin: 0;
+}
+
+.project-card h3 {
+  font-size: 16px;
+}
+
+.project-card a {
   color: #2f7d79;
+  font-size: 14px;
+}
+
+.project-card p {
+  color: #4d5f65;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.project-meta {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.project-meta div {
+  display: grid;
+  gap: 2px;
+}
+
+.project-meta dt {
+  color: #5c6f76;
+  font-size: 12px;
+}
+
+.project-meta dd {
+  margin: 0;
   font-weight: 800;
 }
 
@@ -246,7 +346,8 @@ h2 {
   }
 
   .topbar,
-  .workspace {
+  .workspace,
+  .form-grid {
     grid-template-columns: 1fr;
   }
 
