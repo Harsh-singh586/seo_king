@@ -36,7 +36,7 @@ Issue types:
 | SEO-4 | Epic | Technical SEO audit engine | P1 | Done |
 | SEO-5 | Epic | Content quality, AEO, and GEO analysis | P1 | Done |
 | SEO-6 | Epic | SEO knowledge graph and visualization | P1 | Backlog |
-| SEO-7 | Epic | Opportunity planning and task queue | P1 | In Progress |
+| SEO-7 | Epic | Opportunity planning and task queue | P1 | Done |
 | SEO-8 | Epic | Content brief studio | P1 | Backlog |
 | SEO-9 | Epic | Backlink and authority radar | P2 | Backlog |
 | SEO-10 | Epic | Reports, exports, and Obsidian workflow | P2 | Backlog |
@@ -176,7 +176,7 @@ Convert audit findings and content gaps into prioritized execution tasks.
 | --- | --- | --- | --- | --- |
 | SEO-71 | Story | Generate prioritized SEO task list | P1 | Done |
 | SEO-72 | Story | Add impact and effort scoring | P1 | Done |
-| SEO-73 | Story | Add local Kanban-style opportunity board | P1 | Backlog |
+| SEO-73 | Story | Add local Kanban-style opportunity board | P1 | Done |
 | SEO-74 | Story | Generate 30-day execution plan | P1 | Done |
 | SEO-75 | Task | Link tasks to pages and findings | P1 | Done |
 

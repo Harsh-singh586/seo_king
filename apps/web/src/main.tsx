@@ -271,6 +271,30 @@ type Opportunity = {
   source_finding_type: string;
 };
 
+type OpportunityTask = {
+  id: number;
+  project_id: number;
+  crawl_run_id: number;
+  task_type: string;
+  category: string;
+  title: string;
+  impact: string;
+  effort: string;
+  evidence: string;
+  target_url: string;
+  source_finding_type: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+};
+
+const TASK_STATUSES = ["backlog", "in_progress", "done"] as const;
+const TASK_STATUS_LABELS: Record<string, string> = {
+  backlog: "Backlog",
+  in_progress: "In Progress",
+  done: "Done"
+};
+
 type ScheduledOpportunity = Opportunity & { start_day: number };
 
 type ExecutionWeek = {
@@ -423,6 +447,22 @@ async function fetchProjectExecutionPlan(projectId: number) {
   return (await response.json()) as ExecutionPlan | null;
 }
 
+async function fetchProjectTasks(projectId: number) {
+  const response = await fetch(`/api/projects/${projectId}/tasks`);
+  if (!response.ok) throw new Error("Could not load tasks");
+  return (await response.json()) as OpportunityTask[];
+}
+
+async function updateTaskStatus(taskId: number, status: string) {
+  const response = await fetch(`/api/tasks/${taskId}/status`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status })
+  });
+  if (!response.ok) throw new Error("Could not update task status");
+  return (await response.json()) as OpportunityTask;
+}
+
 async function fetchProjectSearchBotAccess(projectId: number) {
   const response = await fetch(`/api/projects/${projectId}/search-bot-access`);
   if (!response.ok) throw new Error("Could not load search bot access");
@@ -447,6 +487,7 @@ function App() {
   const [topicResearch, setTopicResearch] = useState<Record<number, TopicResearch | null>>({});
   const [opportunities, setOpportunities] = useState<Record<number, Opportunity[]>>({});
   const [executionPlans, setExecutionPlans] = useState<Record<number, ExecutionPlan | null>>({});
+  const [tasks, setTasks] = useState<Record<number, OpportunityTask[]>>({});
   const [crawlingProjectId, setCrawlingProjectId] = useState<number | null>(null);
   const [activeSection, setActiveSection] = useState<string>("Dashboard");
   const showAudit = activeSection === "Dashboard" || activeSection === "Audit";
@@ -623,6 +664,11 @@ function App() {
       items.map(async (project) => [project.id, await fetchProjectExecutionPlan(project.id)] as const)
     );
     setExecutionPlans(Object.fromEntries(executionPlanEntries));
+
+    const taskEntries = await Promise.all(
+      items.map(async (project) => [project.id, await fetchProjectTasks(project.id)] as const)
+    );
+    setTasks(Object.fromEntries(taskEntries));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -684,6 +730,7 @@ function App() {
       const topicResearchResult = await fetchProjectTopicResearch(project.id);
       const opportunitiesResult = await fetchProjectOpportunities(project.id);
       const executionPlanResult = await fetchProjectExecutionPlan(project.id);
+      const tasksResult = await fetchProjectTasks(project.id);
       setCrawlRuns((current) => ({ ...current, [project.id]: [run, ...(current[project.id] ?? [])] }));
       setCrawlPages((current) => ({ ...current, [project.id]: pages }));
       setAuditFindings((current) => ({ ...current, [project.id]: findings }));
@@ -698,10 +745,23 @@ function App() {
       setTopicResearch((current) => ({ ...current, [project.id]: topicResearchResult }));
       setOpportunities((current) => ({ ...current, [project.id]: opportunitiesResult }));
       setExecutionPlans((current) => ({ ...current, [project.id]: executionPlanResult }));
+      setTasks((current) => ({ ...current, [project.id]: tasksResult }));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not start crawl");
     } finally {
       setCrawlingProjectId(null);
+    }
+  }
+
+  async function handleTaskStatusChange(projectId: number, taskId: number, status: string) {
+    try {
+      const updated = await updateTaskStatus(taskId, status);
+      setTasks((current) => ({
+        ...current,
+        [projectId]: (current[projectId] ?? []).map((task) => (task.id === taskId ? updated : task))
+      }));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not update task status");
     }
   }
 
@@ -1244,6 +1304,48 @@ function App() {
                           </div>
                         ))}
                       <p>{executionPlans[project.id]!.recommendations[0]}</p>
+                    </div>
+                  ) : null}
+                  {tasks[project.id]?.length ? (
+                    <div className="task-board">
+                      <div className="section-label">
+                        <strong>Task Board</strong>
+                        <span>{tasks[project.id].length}</span>
+                      </div>
+                      <div className="task-board-columns">
+                        {TASK_STATUSES.map((status) => (
+                          <div className="task-column" key={status}>
+                            <div className="task-column-heading">
+                              <span>{TASK_STATUS_LABELS[status]}</span>
+                              <span>{tasks[project.id].filter((task) => task.status === status).length}</span>
+                            </div>
+                            {tasks[project.id]
+                              .filter((task) => task.status === status)
+                              .map((task) => (
+                                <article className="task-card" data-impact={task.impact} key={task.id}>
+                                  <div>
+                                    <span data-impact={task.impact}>{task.impact} impact</span>
+                                    <span data-effort={task.effort}>{task.effort} effort</span>
+                                  </div>
+                                  <strong>{task.title}</strong>
+                                  {task.target_url ? <small>{task.target_url}</small> : null}
+                                  <select
+                                    value={task.status}
+                                    onChange={(event) =>
+                                      handleTaskStatusChange(project.id, task.id, event.target.value)
+                                    }
+                                  >
+                                    {TASK_STATUSES.map((option) => (
+                                      <option key={option} value={option}>
+                                        {TASK_STATUS_LABELS[option]}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </article>
+                              ))}
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   ) : null}
                     </>

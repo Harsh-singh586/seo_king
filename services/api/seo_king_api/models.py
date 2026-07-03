@@ -288,3 +288,24 @@ class ExecutionPlan(BaseModel):
     unscheduled: list[Opportunity]
     evidence: list[str]
     recommendations: list[str]
+
+
+class OpportunityTask(BaseModel):
+    id: int
+    project_id: int
+    crawl_run_id: int
+    task_type: str
+    category: str
+    title: str
+    impact: str
+    effort: str
+    evidence: str
+    target_url: str
+    source_finding_type: str
+    status: str
+    created_at: str
+    updated_at: str
+
+
+class TaskStatusUpdate(BaseModel):
+    status: str

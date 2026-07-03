@@ -21,6 +21,7 @@ from .models import (
     CrawlRunCreate,
     ExecutionPlan,
     Opportunity,
+    OpportunityTask,
     PageAnswerAnalysis,
     PageContentAnalysis,
     PageEntityAnalysis,
@@ -29,10 +30,12 @@ from .models import (
     Project,
     ProjectCreate,
     SearchBotAccess,
+    TaskStatusUpdate,
     TopicResearch,
 )
 from .execution_plan import analyze_execution_plan_for_project, analyze_execution_plan_for_run
 from .opportunities import analyze_opportunities_for_project, analyze_opportunities_for_run
+from .tasks import list_tasks_for_project, sync_opportunity_tasks_for_run, update_task_status
 from .robots_analysis import analyze_search_bot_access, build_search_bot_findings, save_search_bot_access
 from .scoring import summarize_audit
 from .topic_research import analyze_topic_research, analyze_topic_research_for_run
@@ -330,6 +333,7 @@ def create_crawl_run(project_id: int, payload: CrawlRunCreate) -> CrawlRun:
         save_evidence_analysis(connection, crawl_run_id, evidence_analyses)
         ai_crawler_access = analyze_ai_crawler_access(connection, crawl_run_id)
         save_ai_crawler_access(connection, crawl_run_id, ai_crawler_access)
+        sync_opportunity_tasks_for_run(connection, project_id, crawl_run_id)
         connection.commit()
         row = connection.execute("SELECT * FROM crawl_runs WHERE id = ?", (crawl_run_id,)).fetchone()
 
@@ -645,3 +649,27 @@ def get_project_execution_plan(project_id: int) -> ExecutionPlan | None:
             raise HTTPException(status_code=404, detail="Project not found")
         plan = analyze_execution_plan_for_project(connection, project_id)
     return ExecutionPlan(**plan) if plan else None
+
+
+@app.get("/projects/{project_id}/tasks", response_model=list[OpportunityTask])
+def list_project_tasks(project_id: int) -> list[OpportunityTask]:
+    with connect(settings.database_path) as connection:
+        project = connection.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if project is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+        rows = list_tasks_for_project(connection, project_id)
+    return [OpportunityTask(**row_to_dict(row)) for row in rows]
+
+
+@app.patch("/tasks/{task_id}/status", response_model=OpportunityTask)
+def patch_task_status(task_id: int, payload: TaskStatusUpdate) -> OpportunityTask:
+    with connect(settings.database_path) as connection:
+        existing = connection.execute("SELECT id FROM opportunity_tasks WHERE id = ?", (task_id,)).fetchone()
+        if existing is None:
+            raise HTTPException(status_code=404, detail="Task not found")
+        try:
+            row = update_task_status(connection, task_id, payload.status)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        connection.commit()
+    return OpportunityTask(**row_to_dict(row))

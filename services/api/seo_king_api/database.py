@@ -221,6 +221,26 @@ SCHEMA: tuple[str, ...] = (
       FOREIGN KEY(crawl_run_id) REFERENCES crawl_runs(id) ON DELETE CASCADE
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS opportunity_tasks (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      project_id INTEGER NOT NULL,
+      crawl_run_id INTEGER NOT NULL,
+      task_type TEXT NOT NULL,
+      category TEXT NOT NULL,
+      title TEXT NOT NULL,
+      impact TEXT NOT NULL,
+      effort TEXT NOT NULL,
+      evidence TEXT NOT NULL DEFAULT '',
+      target_url TEXT NOT NULL DEFAULT '',
+      source_finding_type TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'backlog',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(project_id) REFERENCES projects(id) ON DELETE CASCADE,
+      FOREIGN KEY(crawl_run_id) REFERENCES crawl_runs(id) ON DELETE CASCADE
+    )
+    """,
 )
 
 
