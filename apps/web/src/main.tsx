@@ -271,6 +271,24 @@ type Opportunity = {
   source_finding_type: string;
 };
 
+type ScheduledOpportunity = Opportunity & { start_day: number };
+
+type ExecutionWeek = {
+  week: number;
+  start_day: number;
+  end_day: number;
+  opportunities: ScheduledOpportunity[];
+};
+
+type ExecutionPlan = {
+  project_id: number;
+  crawl_run_id: number;
+  weeks: ExecutionWeek[];
+  unscheduled: Opportunity[];
+  evidence: string[];
+  recommendations: string[];
+};
+
 type CrawlForm = {
   max_pages: number;
   max_depth: number;
@@ -399,6 +417,12 @@ async function fetchProjectOpportunities(projectId: number) {
   return (await response.json()) as Opportunity[];
 }
 
+async function fetchProjectExecutionPlan(projectId: number) {
+  const response = await fetch(`/api/projects/${projectId}/execution-plan`);
+  if (!response.ok) throw new Error("Could not load execution plan");
+  return (await response.json()) as ExecutionPlan | null;
+}
+
 async function fetchProjectSearchBotAccess(projectId: number) {
   const response = await fetch(`/api/projects/${projectId}/search-bot-access`);
   if (!response.ok) throw new Error("Could not load search bot access");
@@ -422,6 +446,7 @@ function App() {
   const [searchBotAccess, setSearchBotAccess] = useState<Record<number, SearchBotAccess | null>>({});
   const [topicResearch, setTopicResearch] = useState<Record<number, TopicResearch | null>>({});
   const [opportunities, setOpportunities] = useState<Record<number, Opportunity[]>>({});
+  const [executionPlans, setExecutionPlans] = useState<Record<number, ExecutionPlan | null>>({});
   const [crawlingProjectId, setCrawlingProjectId] = useState<number | null>(null);
   const [activeSection, setActiveSection] = useState<string>("Dashboard");
   const showAudit = activeSection === "Dashboard" || activeSection === "Audit";
@@ -593,6 +618,11 @@ function App() {
       items.map(async (project) => [project.id, await fetchProjectOpportunities(project.id)] as const)
     );
     setOpportunities(Object.fromEntries(opportunityEntries));
+
+    const executionPlanEntries = await Promise.all(
+      items.map(async (project) => [project.id, await fetchProjectExecutionPlan(project.id)] as const)
+    );
+    setExecutionPlans(Object.fromEntries(executionPlanEntries));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -653,6 +683,7 @@ function App() {
       const searchBotAccessResult = await fetchProjectSearchBotAccess(project.id);
       const topicResearchResult = await fetchProjectTopicResearch(project.id);
       const opportunitiesResult = await fetchProjectOpportunities(project.id);
+      const executionPlanResult = await fetchProjectExecutionPlan(project.id);
       setCrawlRuns((current) => ({ ...current, [project.id]: [run, ...(current[project.id] ?? [])] }));
       setCrawlPages((current) => ({ ...current, [project.id]: pages }));
       setAuditFindings((current) => ({ ...current, [project.id]: findings }));
@@ -666,6 +697,7 @@ function App() {
       setSearchBotAccess((current) => ({ ...current, [project.id]: searchBotAccessResult }));
       setTopicResearch((current) => ({ ...current, [project.id]: topicResearchResult }));
       setOpportunities((current) => ({ ...current, [project.id]: opportunitiesResult }));
+      setExecutionPlans((current) => ({ ...current, [project.id]: executionPlanResult }));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not start crawl");
     } finally {
@@ -1187,6 +1219,32 @@ function App() {
                     </div>
                   ) : crawlRuns[project.id]?.[0] ? (
                     <p className="empty-state">No opportunities found for the latest crawl.</p>
+                  ) : null}
+                  {executionPlans[project.id] ? (
+                    <div className="execution-plan">
+                      <div className="section-label">
+                        <strong>30-Day Plan</strong>
+                        <span>{executionPlans[project.id]!.unscheduled.length} unscheduled</span>
+                      </div>
+                      {executionPlans[project.id]!.weeks
+                        .filter((week) => week.opportunities.length)
+                        .map((week) => (
+                          <div className="execution-week" key={week.week}>
+                            <strong>
+                              Week {week.week} (day {week.start_day}-{week.end_day})
+                            </strong>
+                            <ul>
+                              {week.opportunities.map((opportunity, index) => (
+                                <li key={`${opportunity.source_finding_type}-${opportunity.title}-${index}`}>
+                                  Day {opportunity.start_day}: {opportunity.title}{" "}
+                                  <span data-impact={opportunity.impact}>{opportunity.impact}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ))}
+                      <p>{executionPlans[project.id]!.recommendations[0]}</p>
+                    </div>
                   ) : null}
                     </>
                   ) : null}

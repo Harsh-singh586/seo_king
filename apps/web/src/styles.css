@@ -1056,6 +1056,60 @@ h2 {
   overflow-wrap: anywhere;
 }
 
+.execution-plan {
+  border-top: 1px solid #dfe7e9;
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+}
+
+.execution-week {
+  display: grid;
+  gap: 4px;
+}
+
+.execution-week strong {
+  color: #3a5056;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+.execution-week ul {
+  display: grid;
+  gap: 3px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.execution-week li {
+  color: #4d5f65;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.execution-week li span[data-impact="high"] {
+  color: #c4511f;
+  font-weight: 700;
+}
+
+.execution-week li span[data-impact="medium"] {
+  color: #b98017;
+  font-weight: 700;
+}
+
+.execution-week li span[data-impact="low"] {
+  color: #2f7d79;
+  font-weight: 700;
+}
+
+.execution-plan p {
+  color: #4d5f65;
+  font-size: 13px;
+  line-height: 1.35;
+  margin: 0;
+}
+
 .page-row {
   display: grid;
   grid-template-columns: 42px 1fr;

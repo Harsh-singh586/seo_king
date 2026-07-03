@@ -19,6 +19,7 @@ from .models import (
     CrawlPage,
     CrawlRun,
     CrawlRunCreate,
+    ExecutionPlan,
     Opportunity,
     PageAnswerAnalysis,
     PageContentAnalysis,
@@ -30,6 +31,7 @@ from .models import (
     SearchBotAccess,
     TopicResearch,
 )
+from .execution_plan import analyze_execution_plan_for_project, analyze_execution_plan_for_run
 from .opportunities import analyze_opportunities_for_project, analyze_opportunities_for_run
 from .robots_analysis import analyze_search_bot_access, build_search_bot_findings, save_search_bot_access
 from .scoring import summarize_audit
@@ -455,6 +457,16 @@ def list_crawl_opportunities(crawl_run_id: int) -> list[Opportunity]:
     return [Opportunity(**opportunity) for opportunity in opportunities]
 
 
+@app.get("/crawl-runs/{crawl_run_id}/execution-plan", response_model=ExecutionPlan | None)
+def get_crawl_execution_plan(crawl_run_id: int) -> ExecutionPlan | None:
+    with connect(settings.database_path) as connection:
+        crawl_run = connection.execute("SELECT id FROM crawl_runs WHERE id = ?", (crawl_run_id,)).fetchone()
+        if crawl_run is None:
+            raise HTTPException(status_code=404, detail="Crawl run not found")
+        plan = analyze_execution_plan_for_run(connection, crawl_run_id)
+    return ExecutionPlan(**plan) if plan else None
+
+
 @app.get("/crawl-runs/{crawl_run_id}/search-bot-access", response_model=SearchBotAccess | None)
 def get_crawl_search_bot_access(crawl_run_id: int) -> SearchBotAccess | None:
     with connect(settings.database_path) as connection:
@@ -623,3 +635,13 @@ def list_project_opportunities(project_id: int) -> list[Opportunity]:
             raise HTTPException(status_code=404, detail="Project not found")
         opportunities = analyze_opportunities_for_project(connection, project_id)
     return [Opportunity(**opportunity) for opportunity in opportunities]
+
+
+@app.get("/projects/{project_id}/execution-plan", response_model=ExecutionPlan | None)
+def get_project_execution_plan(project_id: int) -> ExecutionPlan | None:
+    with connect(settings.database_path) as connection:
+        project = connection.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if project is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+        plan = analyze_execution_plan_for_project(connection, project_id)
+    return ExecutionPlan(**plan) if plan else None

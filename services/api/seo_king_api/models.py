@@ -268,3 +268,23 @@ class Opportunity(BaseModel):
     evidence: str
     target_url: str
     source_finding_type: str
+
+
+class ScheduledOpportunity(Opportunity):
+    start_day: int
+
+
+class ExecutionWeek(BaseModel):
+    week: int
+    start_day: int
+    end_day: int
+    opportunities: list[ScheduledOpportunity]
+
+
+class ExecutionPlan(BaseModel):
+    project_id: int
+    crawl_run_id: int
+    weeks: list[ExecutionWeek]
+    unscheduled: list[Opportunity]
+    evidence: list[str]
+    recommendations: list[str]
