@@ -33,7 +33,7 @@ Issue types:
 | SEO-1 | Epic | Local app foundation | P0 | In Progress |
 | SEO-2 | Epic | Business and project intake | P0 | In Progress |
 | SEO-3 | Epic | Website crawler and page inventory | P0 | In Progress |
-| SEO-4 | Epic | Technical SEO audit engine | P1 | Backlog |
+| SEO-4 | Epic | Technical SEO audit engine | P1 | In Progress |
 | SEO-5 | Epic | Content quality, AEO, and GEO analysis | P1 | Backlog |
 | SEO-6 | Epic | SEO knowledge graph and visualization | P1 | Backlog |
 | SEO-7 | Epic | Opportunity planning and task queue | P1 | Backlog |
@@ -109,8 +109,8 @@ Analyze crawled pages for technical SEO, crawlability, and indexability issues.
 
 | Key | Type | Summary | Priority | Status |
 | --- | --- | --- | --- | --- |
-| SEO-41 | Story | Implement indexability checks | P1 | Backlog |
-| SEO-42 | Story | Implement title and meta description checks | P1 | Backlog |
+| SEO-41 | Story | Implement indexability checks | P1 | Review |
+| SEO-42 | Story | Implement title and meta description checks | P1 | Ready |
 | SEO-43 | Story | Implement canonical checks | P1 | Backlog |
 | SEO-44 | Story | Implement internal link and orphan page checks | P1 | Backlog |
 | SEO-45 | Story | Implement broken link checks | P1 | Backlog |

@@ -75,6 +75,20 @@ type CrawlPage = {
   created_at: string;
 };
 
+type AuditFinding = {
+  id: number;
+  crawl_run_id: number;
+  crawl_page_id: number | null;
+  category: string;
+  finding_type: string;
+  severity: "critical" | "high" | "medium" | "low" | string;
+  url: string;
+  title: string;
+  evidence: string;
+  recommendation: string;
+  created_at: string;
+};
+
 type CrawlForm = {
   max_pages: number;
   max_depth: number;
@@ -130,12 +144,19 @@ async function fetchCrawlPages(crawlRunId: number) {
   return (await response.json()) as CrawlPage[];
 }
 
+async function fetchProjectAuditFindings(projectId: number) {
+  const response = await fetch(`/api/projects/${projectId}/audit-findings`);
+  if (!response.ok) throw new Error("Could not load audit findings");
+  return (await response.json()) as AuditFinding[];
+}
+
 function App() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [form, setForm] = useState<ProjectForm>(emptyForm);
   const [crawlForms, setCrawlForms] = useState<Record<number, CrawlForm>>({});
   const [crawlRuns, setCrawlRuns] = useState<Record<number, CrawlRun[]>>({});
   const [crawlPages, setCrawlPages] = useState<Record<number, CrawlPage[]>>({});
+  const [auditFindings, setAuditFindings] = useState<Record<number, AuditFinding[]>>({});
   const [crawlingProjectId, setCrawlingProjectId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -144,6 +165,10 @@ function App() {
   const latestRuns = useMemo(
     () => Object.values(crawlRuns).flatMap((runs) => runs.slice(0, 1)),
     [crawlRuns]
+  );
+  const latestFindings = useMemo(
+    () => Object.values(auditFindings).flat(),
+    [auditFindings]
   );
 
   const metrics = useMemo(
@@ -154,9 +179,9 @@ function App() {
         label: "Pages Fetched",
         value: String(latestRuns.reduce((total, run) => total + run.pages_fetched, 0))
       },
-      { label: "Open Tasks", value: "0" }
+      { label: "Indexability Findings", value: String(latestFindings.length) }
     ],
-    [latestRuns, projects.length]
+    [latestFindings.length, latestRuns, projects.length]
   );
 
   useEffect(() => {
@@ -192,6 +217,11 @@ function App() {
       ] as const)
     );
     setCrawlPages(Object.fromEntries(pageEntries));
+
+    const findingEntries = await Promise.all(
+      items.map(async (project) => [project.id, await fetchProjectAuditFindings(project.id)] as const)
+    );
+    setAuditFindings(Object.fromEntries(findingEntries));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -241,8 +271,10 @@ function App() {
 
       const run = (await response.json()) as CrawlRun;
       const pages = await fetchCrawlPages(run.id);
+      const findings = await fetchProjectAuditFindings(project.id);
       setCrawlRuns((current) => ({ ...current, [project.id]: [run, ...(current[project.id] ?? [])] }));
       setCrawlPages((current) => ({ ...current, [project.id]: pages }));
+      setAuditFindings((current) => ({ ...current, [project.id]: findings }));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not start crawl");
     } finally {
@@ -455,8 +487,32 @@ function App() {
                       <span>{crawlRuns[project.id][0].pages_errored} errors</span>
                     </div>
                   ) : null}
+                  {auditFindings[project.id]?.length ? (
+                    <div className="audit-findings">
+                      <div className="section-label">
+                        <strong>Indexability Findings</strong>
+                        <span>{auditFindings[project.id].length}</span>
+                      </div>
+                      {auditFindings[project.id].slice(0, 4).map((finding) => (
+                        <article className="finding-row" data-severity={finding.severity} key={finding.id}>
+                          <div>
+                            <span>{finding.severity}</span>
+                            <strong>{finding.title}</strong>
+                          </div>
+                          <p>{finding.evidence}</p>
+                          <small>{finding.recommendation}</small>
+                        </article>
+                      ))}
+                    </div>
+                  ) : crawlRuns[project.id]?.[0] ? (
+                    <p className="empty-state">No indexability findings for the latest crawl.</p>
+                  ) : null}
                   {crawlPages[project.id]?.length ? (
                     <div className="page-inventory">
+                      <div className="section-label">
+                        <strong>Page Inventory</strong>
+                        <span>{crawlPages[project.id].length}</span>
+                      </div>
                       {crawlPages[project.id].slice(0, 5).map((page) => (
                         <div className="page-row" key={page.id}>
                           <span>{page.status_code ?? "skip"}</span>

@@ -2,10 +2,11 @@ import json
 
 from fastapi import FastAPI, HTTPException
 
+from .audit import analyze_indexability, save_audit_findings
 from .config import get_settings
 from .crawler import run_crawl
 from .database import connect, initialize_database, join_lines, row_to_dict, split_lines
-from .models import CrawlPage, CrawlRun, CrawlRunCreate, Project, ProjectCreate
+from .models import AuditFinding, CrawlPage, CrawlRun, CrawlRunCreate, Project, ProjectCreate
 
 settings = get_settings()
 initialize_database(settings.database_path)
@@ -43,6 +44,10 @@ def serialize_crawl_page(row) -> CrawlPage:
     data["json_ld"] = load_json(data.pop("json_ld_json"), [])
     data["open_graph"] = load_json(data.pop("open_graph_json"), {})
     return CrawlPage(**data)
+
+
+def serialize_audit_finding(row) -> AuditFinding:
+    return AuditFinding(**row_to_dict(row))
 
 
 @app.get("/health")
@@ -103,6 +108,9 @@ def create_crawl_run(project_id: int, payload: CrawlRunCreate) -> CrawlRun:
             max_pages=payload.max_pages,
             max_depth=payload.max_depth,
         )
+        findings = analyze_indexability(connection, crawl_run_id)
+        save_audit_findings(connection, crawl_run_id, findings)
+        connection.commit()
         row = connection.execute("SELECT * FROM crawl_runs WHERE id = ?", (crawl_run_id,)).fetchone()
 
     if row is None:
@@ -147,3 +155,61 @@ def list_crawl_pages(crawl_run_id: int) -> list[CrawlPage]:
             (crawl_run_id,),
         ).fetchall()
     return [serialize_crawl_page(row) for row in rows]
+
+
+@app.get("/crawl-runs/{crawl_run_id}/audit-findings", response_model=list[AuditFinding])
+def list_crawl_audit_findings(crawl_run_id: int) -> list[AuditFinding]:
+    with connect(settings.database_path) as connection:
+        crawl_run = connection.execute("SELECT id FROM crawl_runs WHERE id = ?", (crawl_run_id,)).fetchone()
+        if crawl_run is None:
+            raise HTTPException(status_code=404, detail="Crawl run not found")
+        rows = connection.execute(
+            """
+            SELECT *
+            FROM audit_findings
+            WHERE crawl_run_id = ?
+            ORDER BY
+              CASE severity
+                WHEN 'critical' THEN 1
+                WHEN 'high' THEN 2
+                WHEN 'medium' THEN 3
+                WHEN 'low' THEN 4
+                ELSE 5
+              END,
+              id ASC
+            """,
+            (crawl_run_id,),
+        ).fetchall()
+    return [serialize_audit_finding(row) for row in rows]
+
+
+@app.get("/projects/{project_id}/audit-findings", response_model=list[AuditFinding])
+def list_project_audit_findings(project_id: int) -> list[AuditFinding]:
+    with connect(settings.database_path) as connection:
+        project = connection.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if project is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+        latest_run = connection.execute(
+            "SELECT id FROM crawl_runs WHERE project_id = ? ORDER BY started_at DESC, id DESC LIMIT 1",
+            (project_id,),
+        ).fetchone()
+        if latest_run is None:
+            return []
+        rows = connection.execute(
+            """
+            SELECT *
+            FROM audit_findings
+            WHERE crawl_run_id = ?
+            ORDER BY
+              CASE severity
+                WHEN 'critical' THEN 1
+                WHEN 'high' THEN 2
+                WHEN 'medium' THEN 3
+                WHEN 'low' THEN 4
+                ELSE 5
+              END,
+              id ASC
+            """,
+            (latest_run["id"],),
+        ).fetchall()
+    return [serialize_audit_finding(row) for row in rows]

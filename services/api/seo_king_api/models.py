@@ -60,3 +60,17 @@ class CrawlPage(BaseModel):
     error: str
     skip_reason: str
     created_at: str
+
+
+class AuditFinding(BaseModel):
+    id: int
+    crawl_run_id: int
+    crawl_page_id: int | None
+    category: str
+    finding_type: str
+    severity: str
+    url: str
+    title: str
+    evidence: str
+    recommendation: str
+    created_at: str
