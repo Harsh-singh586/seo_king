@@ -19,6 +19,7 @@ from .models import (
     CrawlPage,
     CrawlRun,
     CrawlRunCreate,
+    Opportunity,
     PageAnswerAnalysis,
     PageContentAnalysis,
     PageEntityAnalysis,
@@ -29,6 +30,7 @@ from .models import (
     SearchBotAccess,
     TopicResearch,
 )
+from .opportunities import analyze_opportunities_for_project, analyze_opportunities_for_run
 from .robots_analysis import analyze_search_bot_access, build_search_bot_findings, save_search_bot_access
 from .scoring import summarize_audit
 from .topic_research import analyze_topic_research, analyze_topic_research_for_run
@@ -443,6 +445,16 @@ def get_crawl_topic_research(crawl_run_id: int) -> TopicResearch | None:
     return TopicResearch(**result) if result else None
 
 
+@app.get("/crawl-runs/{crawl_run_id}/opportunities", response_model=list[Opportunity])
+def list_crawl_opportunities(crawl_run_id: int) -> list[Opportunity]:
+    with connect(settings.database_path) as connection:
+        crawl_run = connection.execute("SELECT id FROM crawl_runs WHERE id = ?", (crawl_run_id,)).fetchone()
+        if crawl_run is None:
+            raise HTTPException(status_code=404, detail="Crawl run not found")
+        opportunities = analyze_opportunities_for_run(connection, crawl_run_id)
+    return [Opportunity(**opportunity) for opportunity in opportunities]
+
+
 @app.get("/crawl-runs/{crawl_run_id}/search-bot-access", response_model=SearchBotAccess | None)
 def get_crawl_search_bot_access(crawl_run_id: int) -> SearchBotAccess | None:
     with connect(settings.database_path) as connection:
@@ -601,3 +613,13 @@ def get_project_topic_research(project_id: int) -> TopicResearch | None:
             raise HTTPException(status_code=404, detail="Project not found")
         result = analyze_topic_research(connection, project_id)
     return TopicResearch(**result) if result else None
+
+
+@app.get("/projects/{project_id}/opportunities", response_model=list[Opportunity])
+def list_project_opportunities(project_id: int) -> list[Opportunity]:
+    with connect(settings.database_path) as connection:
+        project = connection.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if project is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+        opportunities = analyze_opportunities_for_project(connection, project_id)
+    return [Opportunity(**opportunity) for opportunity in opportunities]

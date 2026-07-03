@@ -257,3 +257,14 @@ class TopicResearch(BaseModel):
     missing_questions: list[QuestionGap]
     evidence: list[str]
     recommendations: list[str]
+
+
+class Opportunity(BaseModel):
+    task_type: str
+    category: str
+    title: str
+    impact: str
+    effort: str
+    evidence: str
+    target_url: str
+    source_finding_type: str

@@ -174,11 +174,11 @@ Convert audit findings and content gaps into prioritized execution tasks.
 
 | Key | Type | Summary | Priority | Status |
 | --- | --- | --- | --- | --- |
-| SEO-71 | Story | Generate prioritized SEO task list | P1 | Backlog |
-| SEO-72 | Story | Add impact and effort scoring | P1 | Backlog |
+| SEO-71 | Story | Generate prioritized SEO task list | P1 | Done |
+| SEO-72 | Story | Add impact and effort scoring | P1 | Done |
 | SEO-73 | Story | Add local Kanban-style opportunity board | P1 | Backlog |
 | SEO-74 | Story | Generate 30-day execution plan | P1 | Backlog |
-| SEO-75 | Task | Link tasks to pages and findings | P1 | Backlog |
+| SEO-75 | Task | Link tasks to pages and findings | P1 | Done |
 
 Acceptance criteria:
 

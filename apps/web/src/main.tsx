@@ -260,6 +260,17 @@ type TopicResearch = {
   recommendations: string[];
 };
 
+type Opportunity = {
+  task_type: string;
+  category: string;
+  title: string;
+  impact: string;
+  effort: string;
+  evidence: string;
+  target_url: string;
+  source_finding_type: string;
+};
+
 type CrawlForm = {
   max_pages: number;
   max_depth: number;
@@ -369,6 +380,12 @@ async function fetchProjectTopicResearch(projectId: number) {
   return (await response.json()) as TopicResearch | null;
 }
 
+async function fetchProjectOpportunities(projectId: number) {
+  const response = await fetch(`/api/projects/${projectId}/opportunities`);
+  if (!response.ok) throw new Error("Could not load opportunities");
+  return (await response.json()) as Opportunity[];
+}
+
 async function fetchProjectSearchBotAccess(projectId: number) {
   const response = await fetch(`/api/projects/${projectId}/search-bot-access`);
   if (!response.ok) throw new Error("Could not load search bot access");
@@ -391,6 +408,7 @@ function App() {
   const [aiCrawlerAccess, setAiCrawlerAccess] = useState<Record<number, AiCrawlerAccess | null>>({});
   const [searchBotAccess, setSearchBotAccess] = useState<Record<number, SearchBotAccess | null>>({});
   const [topicResearch, setTopicResearch] = useState<Record<number, TopicResearch | null>>({});
+  const [opportunities, setOpportunities] = useState<Record<number, Opportunity[]>>({});
   const [crawlingProjectId, setCrawlingProjectId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -554,6 +572,11 @@ function App() {
       items.map(async (project) => [project.id, await fetchProjectTopicResearch(project.id)] as const)
     );
     setTopicResearch(Object.fromEntries(topicResearchEntries));
+
+    const opportunityEntries = await Promise.all(
+      items.map(async (project) => [project.id, await fetchProjectOpportunities(project.id)] as const)
+    );
+    setOpportunities(Object.fromEntries(opportunityEntries));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -613,6 +636,7 @@ function App() {
       const aiCrawlerAccessResult = await fetchProjectAiCrawlerAccess(project.id);
       const searchBotAccessResult = await fetchProjectSearchBotAccess(project.id);
       const topicResearchResult = await fetchProjectTopicResearch(project.id);
+      const opportunitiesResult = await fetchProjectOpportunities(project.id);
       setCrawlRuns((current) => ({ ...current, [project.id]: [run, ...(current[project.id] ?? [])] }));
       setCrawlPages((current) => ({ ...current, [project.id]: pages }));
       setAuditFindings((current) => ({ ...current, [project.id]: findings }));
@@ -625,6 +649,7 @@ function App() {
       setAiCrawlerAccess((current) => ({ ...current, [project.id]: aiCrawlerAccessResult }));
       setSearchBotAccess((current) => ({ ...current, [project.id]: searchBotAccessResult }));
       setTopicResearch((current) => ({ ...current, [project.id]: topicResearchResult }));
+      setOpportunities((current) => ({ ...current, [project.id]: opportunitiesResult }));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not start crawl");
     } finally {
@@ -1098,6 +1123,32 @@ function App() {
                       ) : null}
                       <p>{topicResearch[project.id]!.recommendations[0]}</p>
                     </div>
+                  ) : null}
+                  {opportunities[project.id]?.length ? (
+                    <div className="opportunity-list">
+                      <div className="section-label">
+                        <strong>Prioritized Opportunities</strong>
+                        <span>{opportunities[project.id].length}</span>
+                      </div>
+                      {opportunities[project.id].slice(0, 8).map((opportunity, index) => (
+                        <article
+                          className="opportunity-row"
+                          data-impact={opportunity.impact}
+                          key={`${opportunity.source_finding_type}-${opportunity.title}-${index}`}
+                        >
+                          <div>
+                            <span data-impact={opportunity.impact}>{opportunity.impact} impact</span>
+                            <span data-effort={opportunity.effort}>{opportunity.effort} effort</span>
+                            <span>{opportunity.category}</span>
+                          </div>
+                          <strong>{opportunity.title}</strong>
+                          <p>{opportunity.evidence}</p>
+                          {opportunity.target_url ? <small>{opportunity.target_url}</small> : null}
+                        </article>
+                      ))}
+                    </div>
+                  ) : crawlRuns[project.id]?.[0] ? (
+                    <p className="empty-state">No opportunities found for the latest crawl.</p>
                   ) : null}
                   {crawlPages[project.id]?.length ? (
                     <div className="page-inventory">

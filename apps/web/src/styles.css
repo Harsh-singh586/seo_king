@@ -529,6 +529,13 @@ h2 {
   padding-top: 10px;
 }
 
+.opportunity-list {
+  border-top: 1px solid #dfe7e9;
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+}
+
 .section-label {
   align-items: center;
   color: #5c6f76;
@@ -972,6 +979,81 @@ h2 {
   font-size: 13px;
   line-height: 1.35;
   margin: 0;
+}
+
+.opportunity-row {
+  border: 1px solid #dfe7e9;
+  border-left: 4px solid #8a97a0;
+  border-radius: 8px;
+  display: grid;
+  gap: 5px;
+  padding: 10px;
+}
+
+.opportunity-row[data-impact="high"] {
+  border-left-color: #c4511f;
+}
+
+.opportunity-row[data-impact="medium"] {
+  border-left-color: #b98017;
+}
+
+.opportunity-row[data-impact="low"] {
+  border-left-color: #2f7d79;
+}
+
+.opportunity-row div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.opportunity-row div span {
+  background: #edf2f3;
+  border-radius: 8px;
+  color: #3a5056;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 4px 7px;
+  text-transform: uppercase;
+}
+
+.opportunity-row div span[data-impact="high"] {
+  background: #f7e8e0;
+  color: #c4511f;
+}
+
+.opportunity-row div span[data-impact="medium"] {
+  background: #f6ecd8;
+  color: #b98017;
+}
+
+.opportunity-row div span[data-impact="low"] {
+  background: #e2f0ed;
+  color: #2f7d79;
+}
+
+.opportunity-row strong,
+.opportunity-row p,
+.opportunity-row small {
+  display: block;
+}
+
+.opportunity-row strong {
+  font-size: 13px;
+}
+
+.opportunity-row p {
+  color: #4d5f65;
+  font-size: 13px;
+  line-height: 1.35;
+  margin: 0;
+}
+
+.opportunity-row small {
+  color: #5c6f76;
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 .page-row {
