@@ -30,7 +30,7 @@ Issue types:
 
 | Key | Type | Summary | Priority | Status |
 | --- | --- | --- | --- | --- |
-| SEO-1 | Epic | Local app foundation | P0 | In Progress |
+| SEO-1 | Epic | Local app foundation | P0 | Done |
 | SEO-2 | Epic | Business and project intake | P0 | In Progress |
 | SEO-3 | Epic | Website crawler and page inventory | P0 | In Progress |
 | SEO-4 | Epic | Technical SEO audit engine | P1 | In Progress |
@@ -50,11 +50,11 @@ Build the local-only application shell: frontend, backend, database, settings, a
 | Key | Type | Summary | Priority | Status |
 | --- | --- | --- | --- | --- |
 | SEO-11 | Task | Choose final MVP stack and repo layout | P0 | Done |
-| SEO-12 | Story | Scaffold local web UI | P0 | Review |
-| SEO-13 | Story | Scaffold local API service | P0 | Review |
-| SEO-14 | Story | Add SQLite project database | P0 | Review |
-| SEO-15 | Task | Add local `.env` settings loader | P0 | Review |
-| SEO-16 | Task | Add developer run scripts | P1 | Review |
+| SEO-12 | Story | Scaffold local web UI | P0 | Done |
+| SEO-13 | Story | Scaffold local API service | P0 | Done |
+| SEO-14 | Story | Add SQLite project database | P0 | Done |
+| SEO-15 | Task | Add local `.env` settings loader | P0 | Done |
+| SEO-16 | Task | Add developer run scripts | P1 | Done |
 
 Acceptance criteria:
 
@@ -70,8 +70,8 @@ Capture the core context needed to audit and plan SEO work.
 
 | Key | Type | Summary | Priority | Status |
 | --- | --- | --- | --- | --- |
-| SEO-21 | Story | Create project intake form | P0 | Review |
-| SEO-22 | Story | Store business profile | P0 | Review |
+| SEO-21 | Story | Create project intake form | P0 | Done |
+| SEO-22 | Story | Store business profile | P0 | Done |
 | SEO-23 | Story | Store target locations and services | P0 | Backlog |
 | SEO-24 | Story | Store competitor domains | P1 | Backlog |
 | SEO-25 | Task | Define project data validation rules | P1 | Backlog |
@@ -90,10 +90,10 @@ Crawl a website and create a structured inventory of pages, links, and metadata.
 | Key | Type | Summary | Priority | Status |
 | --- | --- | --- | --- | --- |
 | SEO-31 | Spike | Evaluate crawler approach: HTTP crawler vs Playwright | P0 | Done |
-| SEO-32 | Story | Crawl a domain with depth and page limits | P0 | Review |
-| SEO-33 | Story | Extract title, description, headings, canonical, robots, schema, and links | P0 | Review |
-| SEO-34 | Story | Store crawl runs and page snapshots | P0 | Review |
-| SEO-35 | Story | Build page inventory UI | P1 | Review |
+| SEO-32 | Story | Crawl a domain with depth and page limits | P0 | Done |
+| SEO-33 | Story | Extract title, description, headings, canonical, robots, schema, and links | P0 | Done |
+| SEO-34 | Story | Store crawl runs and page snapshots | P0 | Done |
+| SEO-35 | Story | Build page inventory UI | P1 | Done |
 | SEO-36 | Task | Respect robots.txt by default | P1 | Review |
 
 Acceptance criteria:
@@ -109,12 +109,12 @@ Analyze crawled pages for technical SEO, crawlability, and indexability issues.
 
 | Key | Type | Summary | Priority | Status |
 | --- | --- | --- | --- | --- |
-| SEO-41 | Story | Implement indexability checks | P1 | Review |
-| SEO-42 | Story | Implement title and meta description checks | P1 | Review |
-| SEO-43 | Story | Implement canonical checks | P1 | Review |
-| SEO-44 | Story | Implement internal link and orphan page checks | P1 | Review |
+| SEO-41 | Story | Implement indexability checks | P1 | Done |
+| SEO-42 | Story | Implement title and meta description checks | P1 | Done |
+| SEO-43 | Story | Implement canonical checks | P1 | Done |
+| SEO-44 | Story | Implement internal link and orphan page checks | P1 | Done |
 | SEO-45 | Story | Implement broken link checks | P1 | Review |
-| SEO-46 | Task | Add audit scoring model with evidence | P1 | Review |
+| SEO-46 | Task | Add audit scoring model with evidence | P1 | Done |
 
 Acceptance criteria:
 
@@ -129,11 +129,11 @@ Evaluate whether pages are useful, answer-ready, entity-clear, and suitable for 
 
 | Key | Type | Summary | Priority | Status |
 | --- | --- | --- | --- | --- |
-| SEO-51 | Story | Detect page purpose and likely search intent | P1 | Review |
-| SEO-52 | Story | Score direct answer presence | P1 | Review |
-| SEO-53 | Story | Detect question headings and FAQ coverage | P1 | Review |
-| SEO-54 | Story | Score entity clarity and topical completeness | P1 | Review |
-| SEO-55 | Story | Score evidence, citations, and original proof | P1 | Review |
+| SEO-51 | Story | Detect page purpose and likely search intent | P1 | Done |
+| SEO-52 | Story | Score direct answer presence | P1 | Done |
+| SEO-53 | Story | Detect question headings and FAQ coverage | P1 | Done |
+| SEO-54 | Story | Score entity clarity and topical completeness | P1 | Done |
+| SEO-55 | Story | Score evidence, citations, and original proof | P1 | Done |
 | SEO-56 | Story | Check AI crawler access recommendations | P2 | Backlog |
 
 Acceptance criteria:
@@ -231,14 +231,14 @@ Goal: create the local application skeleton and first data loop.
 | Key | Summary | Priority | Status |
 | --- | --- | --- | --- |
 | SEO-11 | Choose final MVP stack and repo layout | P0 | Done |
-| SEO-12 | Scaffold local web UI | P0 | Review |
-| SEO-13 | Scaffold local API service | P0 | Review |
-| SEO-14 | Add SQLite project database | P0 | Review |
-| SEO-21 | Create project intake form | P0 | Review |
-| SEO-22 | Store business profile | P0 | Backlog |
+| SEO-12 | Scaffold local web UI | P0 | Done |
+| SEO-13 | Scaffold local API service | P0 | Done |
+| SEO-14 | Add SQLite project database | P0 | Done |
+| SEO-21 | Create project intake form | P0 | Done |
+| SEO-22 | Store business profile | P0 | Done |
 | SEO-31 | Evaluate crawler approach: HTTP crawler vs Playwright | P0 | Done |
-| SEO-32 | Crawl a domain with depth and page limits | P0 | Review |
-| SEO-33 | Extract title, description, headings, canonical, robots, schema, and links | P0 | Review |
+| SEO-32 | Crawl a domain with depth and page limits | P0 | Done |
+| SEO-33 | Extract title, description, headings, canonical, robots, schema, and links | P0 | Done |
 
 Definition of done:
 
