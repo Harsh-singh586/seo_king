@@ -32,8 +32,8 @@ Issue types:
 | --- | --- | --- | --- | --- |
 | SEO-1 | Epic | Local app foundation | P0 | Done |
 | SEO-2 | Epic | Business and project intake | P0 | In Progress |
-| SEO-3 | Epic | Website crawler and page inventory | P0 | In Progress |
-| SEO-4 | Epic | Technical SEO audit engine | P1 | In Progress |
+| SEO-3 | Epic | Website crawler and page inventory | P0 | Done |
+| SEO-4 | Epic | Technical SEO audit engine | P1 | Done |
 | SEO-5 | Epic | Content quality, AEO, and GEO analysis | P1 | In Progress |
 | SEO-6 | Epic | SEO knowledge graph and visualization | P1 | Backlog |
 | SEO-7 | Epic | Opportunity planning and task queue | P1 | Backlog |
@@ -94,7 +94,7 @@ Crawl a website and create a structured inventory of pages, links, and metadata.
 | SEO-33 | Story | Extract title, description, headings, canonical, robots, schema, and links | P0 | Done |
 | SEO-34 | Story | Store crawl runs and page snapshots | P0 | Done |
 | SEO-35 | Story | Build page inventory UI | P1 | Done |
-| SEO-36 | Task | Respect robots.txt by default | P1 | Review |
+| SEO-36 | Task | Respect robots.txt by default | P1 | Done |
 
 Acceptance criteria:
 
@@ -113,7 +113,7 @@ Analyze crawled pages for technical SEO, crawlability, and indexability issues.
 | SEO-42 | Story | Implement title and meta description checks | P1 | Done |
 | SEO-43 | Story | Implement canonical checks | P1 | Done |
 | SEO-44 | Story | Implement internal link and orphan page checks | P1 | Done |
-| SEO-45 | Story | Implement broken link checks | P1 | Review |
+| SEO-45 | Story | Implement broken link checks | P1 | Done |
 | SEO-46 | Task | Add audit scoring model with evidence | P1 | Done |
 
 Acceptance criteria:
