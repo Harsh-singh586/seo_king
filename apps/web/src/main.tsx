@@ -277,7 +277,7 @@ type CrawlForm = {
 };
 
 const navItems = [
-  { label: "Dashboard", icon: Activity, active: true },
+  { label: "Dashboard", icon: Activity },
   { label: "Audit", icon: Search },
   { label: "Graph", icon: Network },
   { label: "Opportunities", icon: ListChecks },
@@ -286,6 +286,19 @@ const navItems = [
   { label: "Reports", icon: BarChart3 },
   { label: "Settings", icon: Settings }
 ];
+
+// Audit and Opportunities are already part of the single project dashboard
+// view (findings and opportunities render inside each project card), so
+// they show the same workspace as Dashboard. The rest map to epics that
+// are still Backlog/parked and have no dedicated view built yet.
+const BUILT_SECTIONS = new Set(["Dashboard", "Audit", "Opportunities"]);
+const UNBUILT_SECTION_NOTES: Record<string, string> = {
+  Graph: "Knowledge graph and visualization (SEO-6) is not built yet.",
+  Content: "Content brief studio (SEO-8) is not built yet.",
+  Backlinks: "Backlink and authority radar (SEO-9) is parked - see the SEO-91 spike findings in the decision log.",
+  Reports: "Reports, exports, and Obsidian workflow (SEO-10) is not built yet.",
+  Settings: "No settings UI is scoped yet. Local configuration currently lives in the .env file."
+};
 
 const emptyForm: ProjectForm = {
   name: "",
@@ -410,6 +423,7 @@ function App() {
   const [topicResearch, setTopicResearch] = useState<Record<number, TopicResearch | null>>({});
   const [opportunities, setOpportunities] = useState<Record<number, Opportunity[]>>({});
   const [crawlingProjectId, setCrawlingProjectId] = useState<number | null>(null);
+  const [activeSection, setActiveSection] = useState<string>("Dashboard");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -671,7 +685,12 @@ function App() {
           {navItems.map((item) => {
             const Icon = item.icon;
             return (
-              <button className={item.active ? "nav-item active" : "nav-item"} key={item.label}>
+              <button
+                className={item.label === activeSection ? "nav-item active" : "nav-item"}
+                key={item.label}
+                onClick={() => setActiveSection(item.label)}
+                type="button"
+              >
                 <Icon size={18} aria-hidden="true" />
                 <span>{item.label}</span>
               </button>
@@ -686,12 +705,23 @@ function App() {
             <p className="eyebrow">Sprint 1</p>
             <h1>Local SEO Command Center</h1>
           </div>
-          <a className="primary-action" href="#new-project">
+          <a className="primary-action" href="#new-project" onClick={() => setActiveSection("Dashboard")}>
             <Globe2 size={18} aria-hidden="true" />
             New Project
           </a>
         </header>
 
+        {!BUILT_SECTIONS.has(activeSection) ? (
+          <section className="workspace">
+            <div className="panel">
+              <div className="panel-heading">
+                <h2>{activeSection}</h2>
+              </div>
+              <p className="empty-state">{UNBUILT_SECTION_NOTES[activeSection]}</p>
+            </div>
+          </section>
+        ) : (
+          <>
         <section className="metrics-grid" aria-label="Project metrics">
           {metrics.map((metric) => (
             <article className="metric-card" key={metric.label}>
@@ -1176,6 +1206,8 @@ function App() {
             </div>
           </div>
         </section>
+          </>
+        )}
       </main>
     </div>
   );
