@@ -4,6 +4,7 @@ from urllib.parse import urlparse
 INDEXABILITY_CATEGORY = "indexability"
 METADATA_CATEGORY = "metadata"
 INTERNAL_LINK_CATEGORY = "internal_links"
+LINK_HEALTH_CATEGORY = "link_health"
 TITLE_MIN_LENGTH = 30
 TITLE_MAX_LENGTH = 60
 DESCRIPTION_MIN_LENGTH = 70
@@ -500,11 +501,143 @@ def analyze_internal_links(connection, crawl_run_id: int) -> list[dict]:
     return findings
 
 
+def build_pages_by_normalized_url(pages) -> dict[str, object]:
+    pages_by_url = {}
+    for page in pages:
+        for url in (page["requested_url"], page["final_url"]):
+            if url:
+                pages_by_url[normalize_for_compare(url)] = page
+    return pages_by_url
+
+
+def analyze_link_health(connection, crawl_run_id: int) -> list[dict]:
+    pages = connection.execute(
+        """
+        SELECT *
+        FROM crawl_pages
+        WHERE crawl_run_id = ?
+        ORDER BY depth ASC, id ASC
+        """,
+        (crawl_run_id,),
+    ).fetchall()
+    links = connection.execute(
+        """
+        SELECT *
+        FROM crawl_links
+        WHERE crawl_run_id = ?
+        ORDER BY id ASC
+        """,
+        (crawl_run_id,),
+    ).fetchall()
+    findings: list[dict] = []
+    pages_by_url = build_pages_by_normalized_url(pages)
+    external_counts_by_source: dict[str, int] = {}
+
+    for link in links:
+        source_key = normalize_for_compare(link["source_url"])
+        source_page = pages_by_url.get(source_key)
+        if not source_page:
+            continue
+
+        if link["link_type"] == "external":
+            external_counts_by_source[source_key] = (
+                external_counts_by_source.get(source_key, 0) + 1
+            )
+            continue
+
+        if link["link_type"] != "internal":
+            continue
+
+        target_page = pages_by_url.get(normalize_for_compare(link["target_url"]))
+        if not target_page:
+            continue
+
+        target_url = link["target_url"]
+        status_code = target_page["status_code"]
+        error = target_page["error"]
+        skip_reason = target_page["skip_reason"]
+
+        if error:
+            add_finding(
+                findings,
+                source_page,
+                "internal_link_to_fetch_error",
+                "high",
+                "Internal link points to an unfetchable URL",
+                f"{page_url(source_page)} links to {target_url}, which returned crawler error: {error}.",
+                "Fix the destination URL, restore access to it, or remove the internal link.",
+                LINK_HEALTH_CATEGORY,
+            )
+        elif skip_reason:
+            add_finding(
+                findings,
+                source_page,
+                "internal_link_to_skipped_url",
+                "medium",
+                "Internal link points to a skipped URL",
+                f"{page_url(source_page)} links to {target_url}, which was skipped: {skip_reason}.",
+                "Review whether the destination should be crawlable. If it should not be crawled, "
+                "avoid linking to it from important pages.",
+                LINK_HEALTH_CATEGORY,
+            )
+        elif status_code is None:
+            add_finding(
+                findings,
+                source_page,
+                "internal_link_to_missing_status",
+                "high",
+                "Internal link points to a URL without a status",
+                f"{page_url(source_page)} links to {target_url}, but the crawl did not record an HTTP status.",
+                "Re-crawl the destination and confirm it returns a valid HTTP response.",
+                LINK_HEALTH_CATEGORY,
+            )
+        elif status_code >= 500:
+            add_finding(
+                findings,
+                source_page,
+                "internal_link_to_server_error",
+                "critical",
+                "Internal link points to a server error",
+                f"{page_url(source_page)} links to {target_url}, which returned HTTP {status_code}.",
+                "Fix the server error or update the link to a working destination.",
+                LINK_HEALTH_CATEGORY,
+            )
+        elif status_code >= 400:
+            add_finding(
+                findings,
+                source_page,
+                "broken_internal_link",
+                "high",
+                "Broken internal link found",
+                f"{page_url(source_page)} links to {target_url}, which returned HTTP {status_code}.",
+                "Update the link, restore the missing page, redirect the destination, or remove the link.",
+                LINK_HEALTH_CATEGORY,
+            )
+
+    for source_key, count in external_counts_by_source.items():
+        source_page = pages_by_url[source_key]
+        add_finding(
+            findings,
+            source_page,
+            "external_links_not_checked",
+            "low",
+            "External links were not validated",
+            f"{page_url(source_page)} has {count} external link(s). This MVP crawl records them "
+            "but does not fetch external domains.",
+            "Review important external references manually or add external link validation in a "
+            "future crawl mode.",
+            LINK_HEALTH_CATEGORY,
+        )
+
+    return findings
+
+
 def analyze_audit_findings(connection, crawl_run_id: int) -> list[dict]:
     return [
         *analyze_indexability(connection, crawl_run_id),
         *analyze_metadata(connection, crawl_run_id),
         *analyze_internal_links(connection, crawl_run_id),
+        *analyze_link_health(connection, crawl_run_id),
     ]
 
 

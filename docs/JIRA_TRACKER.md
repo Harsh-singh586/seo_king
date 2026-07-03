@@ -113,8 +113,8 @@ Analyze crawled pages for technical SEO, crawlability, and indexability issues.
 | SEO-42 | Story | Implement title and meta description checks | P1 | Review |
 | SEO-43 | Story | Implement canonical checks | P1 | Review |
 | SEO-44 | Story | Implement internal link and orphan page checks | P1 | Review |
-| SEO-45 | Story | Implement broken link checks | P1 | Ready |
-| SEO-46 | Task | Add audit scoring model with evidence | P1 | Backlog |
+| SEO-45 | Story | Implement broken link checks | P1 | Review |
+| SEO-46 | Task | Add audit scoring model with evidence | P1 | Ready |
 
 Acceptance criteria:
 
