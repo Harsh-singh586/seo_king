@@ -138,3 +138,20 @@ class PageAnswerAnalysis(BaseModel):
     evidence: list[str]
     recommendations: list[str]
     created_at: str
+
+
+class PageFaqAnalysis(BaseModel):
+    id: int
+    crawl_run_id: int
+    crawl_page_id: int
+    url: str
+    faq_score: int
+    faq_grade: str
+    faq_schema_present: bool
+    question_count: int
+    expected_questions: list[str]
+    covered_questions: list[str]
+    missing_questions: list[str]
+    evidence: list[str]
+    recommendations: list[str]
+    created_at: str

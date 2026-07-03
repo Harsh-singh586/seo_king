@@ -8,6 +8,7 @@ from .config import get_settings
 from .content_analysis import analyze_page_content, save_page_content_analysis
 from .crawler import run_crawl
 from .database import connect, initialize_database, join_lines, row_to_dict, split_lines
+from .faq_analysis import analyze_faq_coverage, save_faq_coverage
 from .models import (
     AuditFinding,
     AuditSummary,
@@ -16,6 +17,7 @@ from .models import (
     CrawlRunCreate,
     PageAnswerAnalysis,
     PageContentAnalysis,
+    PageFaqAnalysis,
     Project,
     ProjectCreate,
 )
@@ -109,6 +111,17 @@ def serialize_page_answer_analysis(row) -> PageAnswerAnalysis:
     return PageAnswerAnalysis(**data)
 
 
+def serialize_page_faq_analysis(row) -> PageFaqAnalysis:
+    data = row_to_dict(row)
+    data["faq_schema_present"] = bool(data["faq_schema_present"])
+    data["expected_questions"] = load_json(data.pop("expected_questions_json"), [])
+    data["covered_questions"] = load_json(data.pop("covered_questions_json"), [])
+    data["missing_questions"] = load_json(data.pop("missing_questions_json"), [])
+    data["evidence"] = load_json(data.pop("evidence_json"), [])
+    data["recommendations"] = load_json(data.pop("recommendations_json"), [])
+    return PageFaqAnalysis(**data)
+
+
 def load_page_content_analysis_rows(connection, crawl_run_id: int):
     return connection.execute(
         """
@@ -128,6 +141,18 @@ def load_page_answer_analysis_rows(connection, crawl_run_id: int):
         FROM page_answer_analysis
         WHERE crawl_run_id = ?
         ORDER BY answer_score ASC, id ASC
+        """,
+        (crawl_run_id,),
+    ).fetchall()
+
+
+def load_page_faq_analysis_rows(connection, crawl_run_id: int):
+    return connection.execute(
+        """
+        SELECT *
+        FROM page_faq_analysis
+        WHERE crawl_run_id = ?
+        ORDER BY faq_score ASC, id ASC
         """,
         (crawl_run_id,),
     ).fetchall()
@@ -197,6 +222,8 @@ def create_crawl_run(project_id: int, payload: CrawlRunCreate) -> CrawlRun:
         save_page_content_analysis(connection, crawl_run_id, content_analyses)
         answer_analyses = analyze_answer_readiness(connection, crawl_run_id)
         save_answer_readiness(connection, crawl_run_id, answer_analyses)
+        faq_analyses = analyze_faq_coverage(connection, crawl_run_id)
+        save_faq_coverage(connection, crawl_run_id, faq_analyses)
         connection.commit()
         row = connection.execute("SELECT * FROM crawl_runs WHERE id = ?", (crawl_run_id,)).fetchone()
 
@@ -262,6 +289,16 @@ def list_crawl_answer_analysis(crawl_run_id: int) -> list[PageAnswerAnalysis]:
             raise HTTPException(status_code=404, detail="Crawl run not found")
         rows = load_page_answer_analysis_rows(connection, crawl_run_id)
     return [serialize_page_answer_analysis(row) for row in rows]
+
+
+@app.get("/crawl-runs/{crawl_run_id}/faq-analysis", response_model=list[PageFaqAnalysis])
+def list_crawl_faq_analysis(crawl_run_id: int) -> list[PageFaqAnalysis]:
+    with connect(settings.database_path) as connection:
+        crawl_run = connection.execute("SELECT id FROM crawl_runs WHERE id = ?", (crawl_run_id,)).fetchone()
+        if crawl_run is None:
+            raise HTTPException(status_code=404, detail="Crawl run not found")
+        rows = load_page_faq_analysis_rows(connection, crawl_run_id)
+    return [serialize_page_faq_analysis(row) for row in rows]
 
 
 @app.get("/crawl-runs/{crawl_run_id}/audit-findings", response_model=list[AuditFinding])
@@ -337,3 +374,16 @@ def list_project_answer_analysis(project_id: int) -> list[PageAnswerAnalysis]:
             return []
         rows = load_page_answer_analysis_rows(connection, latest_run["id"])
     return [serialize_page_answer_analysis(row) for row in rows]
+
+
+@app.get("/projects/{project_id}/faq-analysis", response_model=list[PageFaqAnalysis])
+def list_project_faq_analysis(project_id: int) -> list[PageFaqAnalysis]:
+    with connect(settings.database_path) as connection:
+        project = connection.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if project is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+        latest_run = latest_crawl_run_for_project(connection, project_id)
+        if latest_run is None:
+            return []
+        rows = load_page_faq_analysis_rows(connection, latest_run["id"])
+    return [serialize_page_faq_analysis(row) for row in rows]

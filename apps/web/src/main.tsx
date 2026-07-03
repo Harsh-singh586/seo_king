@@ -154,6 +154,23 @@ type PageAnswerAnalysis = {
   created_at: string;
 };
 
+type PageFaqAnalysis = {
+  id: number;
+  crawl_run_id: number;
+  crawl_page_id: number;
+  url: string;
+  faq_score: number;
+  faq_grade: string;
+  faq_schema_present: boolean;
+  question_count: number;
+  expected_questions: string[];
+  covered_questions: string[];
+  missing_questions: string[];
+  evidence: string[];
+  recommendations: string[];
+  created_at: string;
+};
+
 type CrawlForm = {
   max_pages: number;
   max_depth: number;
@@ -233,6 +250,12 @@ async function fetchProjectAnswerAnalysis(projectId: number) {
   return (await response.json()) as PageAnswerAnalysis[];
 }
 
+async function fetchProjectFaqAnalysis(projectId: number) {
+  const response = await fetch(`/api/projects/${projectId}/faq-analysis`);
+  if (!response.ok) throw new Error("Could not load FAQ analysis");
+  return (await response.json()) as PageFaqAnalysis[];
+}
+
 function App() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [form, setForm] = useState<ProjectForm>(emptyForm);
@@ -243,6 +266,7 @@ function App() {
   const [auditSummaries, setAuditSummaries] = useState<Record<number, AuditSummary | null>>({});
   const [contentAnalyses, setContentAnalyses] = useState<Record<number, PageContentAnalysis[]>>({});
   const [answerAnalyses, setAnswerAnalyses] = useState<Record<number, PageAnswerAnalysis[]>>({});
+  const [faqAnalyses, setFaqAnalyses] = useState<Record<number, PageFaqAnalysis[]>>({});
   const [crawlingProjectId, setCrawlingProjectId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -270,6 +294,15 @@ function App() {
     const total = latestAnswerAnalyses.reduce((sum, analysis) => sum + analysis.answer_score, 0);
     return String(Math.round(total / latestAnswerAnalyses.length));
   }, [latestAnswerAnalyses]);
+  const latestFaqAnalyses = useMemo(
+    () => Object.values(faqAnalyses).flat(),
+    [faqAnalyses]
+  );
+  const averageFaqScore = useMemo(() => {
+    if (!latestFaqAnalyses.length) return "n/a";
+    const total = latestFaqAnalyses.reduce((sum, analysis) => sum + analysis.faq_score, 0);
+    return String(Math.round(total / latestFaqAnalyses.length));
+  }, [latestFaqAnalyses]);
 
   const metrics = useMemo(
     () => [
@@ -280,9 +313,10 @@ function App() {
         value: String(latestRuns.reduce((total, run) => total + run.pages_fetched, 0))
       },
       { label: "Audit Score", value: averageAuditScore },
-      { label: "Answer Score", value: averageAnswerScore }
+      { label: "Answer Score", value: averageAnswerScore },
+      { label: "FAQ Score", value: averageFaqScore }
     ],
-    [averageAnswerScore, averageAuditScore, latestRuns, projects.length]
+    [averageAnswerScore, averageAuditScore, averageFaqScore, latestRuns, projects.length]
   );
 
   useEffect(() => {
@@ -338,6 +372,11 @@ function App() {
       items.map(async (project) => [project.id, await fetchProjectAnswerAnalysis(project.id)] as const)
     );
     setAnswerAnalyses(Object.fromEntries(answerEntries));
+
+    const faqEntries = await Promise.all(
+      items.map(async (project) => [project.id, await fetchProjectFaqAnalysis(project.id)] as const)
+    );
+    setFaqAnalyses(Object.fromEntries(faqEntries));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -391,12 +430,14 @@ function App() {
       const summary = await fetchProjectAuditSummary(project.id);
       const contentAnalysis = await fetchProjectContentAnalysis(project.id);
       const answerAnalysis = await fetchProjectAnswerAnalysis(project.id);
+      const faqAnalysis = await fetchProjectFaqAnalysis(project.id);
       setCrawlRuns((current) => ({ ...current, [project.id]: [run, ...(current[project.id] ?? [])] }));
       setCrawlPages((current) => ({ ...current, [project.id]: pages }));
       setAuditFindings((current) => ({ ...current, [project.id]: findings }));
       setAuditSummaries((current) => ({ ...current, [project.id]: summary }));
       setContentAnalyses((current) => ({ ...current, [project.id]: contentAnalysis }));
       setAnswerAnalyses((current) => ({ ...current, [project.id]: answerAnalysis }));
+      setFaqAnalyses((current) => ({ ...current, [project.id]: faqAnalysis }));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not start crawl");
     } finally {
@@ -696,6 +737,29 @@ function App() {
                           </div>
                           <strong>{analysis.direct_answer_present ? "Direct answer found" : "Direct answer missing"}</strong>
                           <p>{analysis.candidate_answer || analysis.recommendations[0]}</p>
+                          <small>{analysis.url}</small>
+                        </article>
+                      ))}
+                    </div>
+                  ) : null}
+                  {faqAnalyses[project.id]?.length ? (
+                    <div className="faq-analysis">
+                      <div className="section-label">
+                        <strong>FAQ Coverage</strong>
+                        <span>{faqAnalyses[project.id].length}</span>
+                      </div>
+                      {faqAnalyses[project.id].slice(0, 4).map((analysis) => (
+                        <article className="faq-row" data-grade={analysis.faq_grade} key={analysis.id}>
+                          <div>
+                            <span>{analysis.faq_score}</span>
+                            <span>{analysis.faq_grade}</span>
+                            <span>{analysis.question_count} Qs</span>
+                            <span>{analysis.faq_schema_present ? "schema" : "no schema"}</span>
+                          </div>
+                          <strong>
+                            {analysis.covered_questions.length}/{analysis.expected_questions.length} expected questions covered
+                          </strong>
+                          <p>{analysis.missing_questions[0] || analysis.recommendations[0]}</p>
                           <small>{analysis.url}</small>
                         </article>
                       ))}

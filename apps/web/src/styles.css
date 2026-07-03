@@ -487,6 +487,13 @@ h2 {
   padding-top: 10px;
 }
 
+.faq-analysis {
+  border-top: 1px solid #dfe7e9;
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+}
+
 .section-label {
   align-items: center;
   color: #5c6f76;
@@ -651,6 +658,63 @@ h2 {
 }
 
 .answer-row small {
+  color: #5c6f76;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.faq-row {
+  border: 1px solid #dfe7e9;
+  border-left: 4px solid #b98017;
+  border-radius: 8px;
+  display: grid;
+  gap: 5px;
+  padding: 10px;
+}
+
+.faq-row[data-grade="strong"],
+.faq-row[data-grade="good"] {
+  border-left-color: #2f7d79;
+}
+
+.faq-row[data-grade="weak"] {
+  border-left-color: #c4511f;
+}
+
+.faq-row div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.faq-row span {
+  background: #edf2f3;
+  border-radius: 8px;
+  color: #3a5056;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 4px 7px;
+  text-transform: uppercase;
+}
+
+.faq-row strong,
+.faq-row p,
+.faq-row small {
+  display: block;
+}
+
+.faq-row strong {
+  font-size: 13px;
+}
+
+.faq-row p {
+  color: #4d5f65;
+  font-size: 13px;
+  line-height: 1.35;
+  margin: 0;
+}
+
+.faq-row small {
   color: #5c6f76;
   font-size: 12px;
   overflow-wrap: anywhere;
