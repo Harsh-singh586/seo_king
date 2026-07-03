@@ -179,7 +179,7 @@ function App() {
         label: "Pages Fetched",
         value: String(latestRuns.reduce((total, run) => total + run.pages_fetched, 0))
       },
-      { label: "Indexability Findings", value: String(latestFindings.length) }
+      { label: "Audit Findings", value: String(latestFindings.length) }
     ],
     [latestFindings.length, latestRuns, projects.length]
   );
@@ -490,14 +490,14 @@ function App() {
                   {auditFindings[project.id]?.length ? (
                     <div className="audit-findings">
                       <div className="section-label">
-                        <strong>Indexability Findings</strong>
+                        <strong>Audit Findings</strong>
                         <span>{auditFindings[project.id].length}</span>
                       </div>
                       {auditFindings[project.id].slice(0, 4).map((finding) => (
                         <article className="finding-row" data-severity={finding.severity} key={finding.id}>
                           <div>
                             <span>{finding.severity}</span>
-                            <strong>{finding.title}</strong>
+                            <strong>{finding.category}: {finding.title}</strong>
                           </div>
                           <p>{finding.evidence}</p>
                           <small>{finding.recommendation}</small>

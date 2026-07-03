@@ -110,9 +110,9 @@ Analyze crawled pages for technical SEO, crawlability, and indexability issues.
 | Key | Type | Summary | Priority | Status |
 | --- | --- | --- | --- | --- |
 | SEO-41 | Story | Implement indexability checks | P1 | Review |
-| SEO-42 | Story | Implement title and meta description checks | P1 | Ready |
-| SEO-43 | Story | Implement canonical checks | P1 | Backlog |
-| SEO-44 | Story | Implement internal link and orphan page checks | P1 | Backlog |
+| SEO-42 | Story | Implement title and meta description checks | P1 | Review |
+| SEO-43 | Story | Implement canonical checks | P1 | Review |
+| SEO-44 | Story | Implement internal link and orphan page checks | P1 | Ready |
 | SEO-45 | Story | Implement broken link checks | P1 | Backlog |
 | SEO-46 | Task | Add audit scoring model with evidence | P1 | Backlog |
 

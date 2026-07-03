@@ -2,6 +2,11 @@ from urllib.parse import urlparse
 
 
 INDEXABILITY_CATEGORY = "indexability"
+METADATA_CATEGORY = "metadata"
+TITLE_MIN_LENGTH = 30
+TITLE_MAX_LENGTH = 60
+DESCRIPTION_MIN_LENGTH = 70
+DESCRIPTION_MAX_LENGTH = 160
 
 
 def has_noindex(value: str) -> bool:
@@ -22,11 +27,12 @@ def add_finding(
     title: str,
     evidence: str,
     recommendation: str,
+    category: str = INDEXABILITY_CATEGORY,
 ) -> None:
     findings.append(
         {
             "crawl_page_id": page["id"],
-            "category": INDEXABILITY_CATEGORY,
+            "category": category,
             "finding_type": finding_type,
             "severity": severity,
             "url": page["final_url"] or page["requested_url"],
@@ -203,6 +209,164 @@ def analyze_indexability(connection, crawl_run_id: int) -> list[dict]:
                 )
 
     return findings
+
+
+def is_auditable_html_page(page) -> bool:
+    if page["skip_reason"] or page["error"]:
+        return False
+    status_code = page["status_code"]
+    if status_code is None or status_code >= 400:
+        return False
+    return "text/html" in page["content_type"].lower()
+
+
+def normalized_text(value: str) -> str:
+    return " ".join(value.lower().split())
+
+
+def find_duplicates(rows, field: str) -> dict[str, list]:
+    groups: dict[str, list] = {}
+    for page in rows:
+        if not is_auditable_html_page(page):
+            continue
+        value = normalized_text(page[field])
+        if not value:
+            continue
+        groups.setdefault(value, []).append(page)
+    return {value: pages for value, pages in groups.items() if len(pages) > 1}
+
+
+def analyze_metadata(connection, crawl_run_id: int) -> list[dict]:
+    rows = connection.execute(
+        """
+        SELECT *
+        FROM crawl_pages
+        WHERE crawl_run_id = ?
+        ORDER BY depth ASC, id ASC
+        """,
+        (crawl_run_id,),
+    ).fetchall()
+    findings: list[dict] = []
+    duplicate_titles = find_duplicates(rows, "title")
+    duplicate_descriptions = find_duplicates(rows, "meta_description")
+
+    for page in rows:
+        if not is_auditable_html_page(page):
+            continue
+
+        url = page["final_url"] or page["requested_url"]
+        title = page["title"].strip()
+        description = page["meta_description"].strip()
+
+        if not title:
+            add_finding(
+                findings,
+                page,
+                "missing_title",
+                "high",
+                "Missing title tag",
+                f"{url} does not have a title tag.",
+                "Add a unique, descriptive title that reflects the page purpose and primary query intent.",
+                METADATA_CATEGORY,
+            )
+        elif len(title) < TITLE_MIN_LENGTH:
+            add_finding(
+                findings,
+                page,
+                "title_too_short",
+                "medium",
+                "Title may be too short",
+                f"{url} has a {len(title)} character title: {title}.",
+                "Expand the title so it clearly describes the page and includes the primary topic or service.",
+                METADATA_CATEGORY,
+            )
+        elif len(title) > TITLE_MAX_LENGTH:
+            add_finding(
+                findings,
+                page,
+                "title_too_long",
+                "medium",
+                "Title may be too long",
+                f"{url} has a {len(title)} character title: {title}.",
+                "Shorten the title to keep the most important words visible in search results.",
+                METADATA_CATEGORY,
+            )
+
+        title_key = normalized_text(title)
+        if title_key and title_key in duplicate_titles:
+            duplicate_urls = ", ".join(
+                (item["final_url"] or item["requested_url"]) for item in duplicate_titles[title_key][:4]
+            )
+            add_finding(
+                findings,
+                page,
+                "duplicate_title",
+                "medium",
+                "Duplicate title tag",
+                f"{url} shares this title with {len(duplicate_titles[title_key]) - 1} other page(s): {duplicate_urls}.",
+                "Make each title unique so search engines can distinguish page purpose and intent.",
+                METADATA_CATEGORY,
+            )
+
+        if not description:
+            add_finding(
+                findings,
+                page,
+                "missing_meta_description",
+                "medium",
+                "Missing meta description",
+                f"{url} does not have a meta description.",
+                "Add a concise description that summarizes the page and gives searchers a reason to click.",
+                METADATA_CATEGORY,
+            )
+        elif len(description) < DESCRIPTION_MIN_LENGTH:
+            add_finding(
+                findings,
+                page,
+                "meta_description_too_short",
+                "low",
+                "Meta description may be too short",
+                f"{url} has a {len(description)} character meta description.",
+                "Add enough detail to summarize the page value while staying concise.",
+                METADATA_CATEGORY,
+            )
+        elif len(description) > DESCRIPTION_MAX_LENGTH:
+            add_finding(
+                findings,
+                page,
+                "meta_description_too_long",
+                "low",
+                "Meta description may be too long",
+                f"{url} has a {len(description)} character meta description.",
+                "Trim the description so the most important message is likely to appear in search snippets.",
+                METADATA_CATEGORY,
+            )
+
+        description_key = normalized_text(description)
+        if description_key and description_key in duplicate_descriptions:
+            duplicate_urls = ", ".join(
+                (item["final_url"] or item["requested_url"])
+                for item in duplicate_descriptions[description_key][:4]
+            )
+            add_finding(
+                findings,
+                page,
+                "duplicate_meta_description",
+                "low",
+                "Duplicate meta description",
+                f"{url} shares this meta description with {len(duplicate_descriptions[description_key]) - 1} other page(s): {duplicate_urls}.",
+                "Write a unique description for each important page to match its specific search intent.",
+                METADATA_CATEGORY,
+            )
+
+    return findings
+
+
+def analyze_audit_findings(connection, crawl_run_id: int) -> list[dict]:
+    return [
+        *analyze_indexability(connection, crawl_run_id),
+        *analyze_metadata(connection, crawl_run_id),
+    ]
 
 
 def save_audit_findings(connection, crawl_run_id: int, findings: list[dict]) -> None:

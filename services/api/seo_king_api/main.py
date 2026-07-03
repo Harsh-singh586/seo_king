@@ -2,7 +2,7 @@ import json
 
 from fastapi import FastAPI, HTTPException
 
-from .audit import analyze_indexability, save_audit_findings
+from .audit import analyze_audit_findings, save_audit_findings
 from .config import get_settings
 from .crawler import run_crawl
 from .database import connect, initialize_database, join_lines, row_to_dict, split_lines
@@ -108,7 +108,7 @@ def create_crawl_run(project_id: int, payload: CrawlRunCreate) -> CrawlRun:
             max_pages=payload.max_pages,
             max_depth=payload.max_depth,
         )
-        findings = analyze_indexability(connection, crawl_run_id)
+        findings = analyze_audit_findings(connection, crawl_run_id)
         save_audit_findings(connection, crawl_run_id, findings)
         connection.commit()
         row = connection.execute("SELECT * FROM crawl_runs WHERE id = ?", (crawl_run_id,)).fetchone()
