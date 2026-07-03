@@ -122,3 +122,19 @@ class PageContentAnalysis(BaseModel):
     primary_topic: str
     evidence: list[str]
     created_at: str
+
+
+class PageAnswerAnalysis(BaseModel):
+    id: int
+    crawl_run_id: int
+    crawl_page_id: int
+    url: str
+    answer_score: int
+    answer_grade: str
+    direct_answer_present: bool
+    answer_location: str
+    candidate_answer: str
+    question_headings: list[str]
+    evidence: list[str]
+    recommendations: list[str]
+    created_at: str

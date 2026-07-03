@@ -2,6 +2,7 @@ import json
 
 from fastapi import FastAPI, HTTPException
 
+from .answer_analysis import analyze_answer_readiness, save_answer_readiness
 from .audit import analyze_audit_findings, save_audit_findings
 from .config import get_settings
 from .content_analysis import analyze_page_content, save_page_content_analysis
@@ -13,6 +14,7 @@ from .models import (
     CrawlPage,
     CrawlRun,
     CrawlRunCreate,
+    PageAnswerAnalysis,
     PageContentAnalysis,
     Project,
     ProjectCreate,
@@ -98,6 +100,15 @@ def serialize_page_content_analysis(row) -> PageContentAnalysis:
     return PageContentAnalysis(**data)
 
 
+def serialize_page_answer_analysis(row) -> PageAnswerAnalysis:
+    data = row_to_dict(row)
+    data["direct_answer_present"] = bool(data["direct_answer_present"])
+    data["question_headings"] = load_json(data.pop("question_headings_json"), [])
+    data["evidence"] = load_json(data.pop("evidence_json"), [])
+    data["recommendations"] = load_json(data.pop("recommendations_json"), [])
+    return PageAnswerAnalysis(**data)
+
+
 def load_page_content_analysis_rows(connection, crawl_run_id: int):
     return connection.execute(
         """
@@ -105,6 +116,18 @@ def load_page_content_analysis_rows(connection, crawl_run_id: int):
         FROM page_content_analysis
         WHERE crawl_run_id = ?
         ORDER BY confidence DESC, id ASC
+        """,
+        (crawl_run_id,),
+    ).fetchall()
+
+
+def load_page_answer_analysis_rows(connection, crawl_run_id: int):
+    return connection.execute(
+        """
+        SELECT *
+        FROM page_answer_analysis
+        WHERE crawl_run_id = ?
+        ORDER BY answer_score ASC, id ASC
         """,
         (crawl_run_id,),
     ).fetchall()
@@ -172,6 +195,8 @@ def create_crawl_run(project_id: int, payload: CrawlRunCreate) -> CrawlRun:
         save_audit_findings(connection, crawl_run_id, findings)
         content_analyses = analyze_page_content(connection, crawl_run_id)
         save_page_content_analysis(connection, crawl_run_id, content_analyses)
+        answer_analyses = analyze_answer_readiness(connection, crawl_run_id)
+        save_answer_readiness(connection, crawl_run_id, answer_analyses)
         connection.commit()
         row = connection.execute("SELECT * FROM crawl_runs WHERE id = ?", (crawl_run_id,)).fetchone()
 
@@ -227,6 +252,16 @@ def list_crawl_content_analysis(crawl_run_id: int) -> list[PageContentAnalysis]:
             raise HTTPException(status_code=404, detail="Crawl run not found")
         rows = load_page_content_analysis_rows(connection, crawl_run_id)
     return [serialize_page_content_analysis(row) for row in rows]
+
+
+@app.get("/crawl-runs/{crawl_run_id}/answer-analysis", response_model=list[PageAnswerAnalysis])
+def list_crawl_answer_analysis(crawl_run_id: int) -> list[PageAnswerAnalysis]:
+    with connect(settings.database_path) as connection:
+        crawl_run = connection.execute("SELECT id FROM crawl_runs WHERE id = ?", (crawl_run_id,)).fetchone()
+        if crawl_run is None:
+            raise HTTPException(status_code=404, detail="Crawl run not found")
+        rows = load_page_answer_analysis_rows(connection, crawl_run_id)
+    return [serialize_page_answer_analysis(row) for row in rows]
 
 
 @app.get("/crawl-runs/{crawl_run_id}/audit-findings", response_model=list[AuditFinding])
@@ -289,3 +324,16 @@ def list_project_content_analysis(project_id: int) -> list[PageContentAnalysis]:
             return []
         rows = load_page_content_analysis_rows(connection, latest_run["id"])
     return [serialize_page_content_analysis(row) for row in rows]
+
+
+@app.get("/projects/{project_id}/answer-analysis", response_model=list[PageAnswerAnalysis])
+def list_project_answer_analysis(project_id: int) -> list[PageAnswerAnalysis]:
+    with connect(settings.database_path) as connection:
+        project = connection.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if project is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+        latest_run = latest_crawl_run_for_project(connection, project_id)
+        if latest_run is None:
+            return []
+        rows = load_page_answer_analysis_rows(connection, latest_run["id"])
+    return [serialize_page_answer_analysis(row) for row in rows]

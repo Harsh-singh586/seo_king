@@ -138,6 +138,22 @@ type PageContentAnalysis = {
   created_at: string;
 };
 
+type PageAnswerAnalysis = {
+  id: number;
+  crawl_run_id: number;
+  crawl_page_id: number;
+  url: string;
+  answer_score: number;
+  answer_grade: string;
+  direct_answer_present: boolean;
+  answer_location: string;
+  candidate_answer: string;
+  question_headings: string[];
+  evidence: string[];
+  recommendations: string[];
+  created_at: string;
+};
+
 type CrawlForm = {
   max_pages: number;
   max_depth: number;
@@ -211,6 +227,12 @@ async function fetchProjectContentAnalysis(projectId: number) {
   return (await response.json()) as PageContentAnalysis[];
 }
 
+async function fetchProjectAnswerAnalysis(projectId: number) {
+  const response = await fetch(`/api/projects/${projectId}/answer-analysis`);
+  if (!response.ok) throw new Error("Could not load answer analysis");
+  return (await response.json()) as PageAnswerAnalysis[];
+}
+
 function App() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [form, setForm] = useState<ProjectForm>(emptyForm);
@@ -220,6 +242,7 @@ function App() {
   const [auditFindings, setAuditFindings] = useState<Record<number, AuditFinding[]>>({});
   const [auditSummaries, setAuditSummaries] = useState<Record<number, AuditSummary | null>>({});
   const [contentAnalyses, setContentAnalyses] = useState<Record<number, PageContentAnalysis[]>>({});
+  const [answerAnalyses, setAnswerAnalyses] = useState<Record<number, PageAnswerAnalysis[]>>({});
   const [crawlingProjectId, setCrawlingProjectId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -238,6 +261,15 @@ function App() {
     const total = latestSummaries.reduce((sum, summary) => sum + summary.overall_score, 0);
     return String(Math.round(total / latestSummaries.length));
   }, [latestSummaries]);
+  const latestAnswerAnalyses = useMemo(
+    () => Object.values(answerAnalyses).flat(),
+    [answerAnalyses]
+  );
+  const averageAnswerScore = useMemo(() => {
+    if (!latestAnswerAnalyses.length) return "n/a";
+    const total = latestAnswerAnalyses.reduce((sum, analysis) => sum + analysis.answer_score, 0);
+    return String(Math.round(total / latestAnswerAnalyses.length));
+  }, [latestAnswerAnalyses]);
 
   const metrics = useMemo(
     () => [
@@ -247,9 +279,10 @@ function App() {
         label: "Pages Fetched",
         value: String(latestRuns.reduce((total, run) => total + run.pages_fetched, 0))
       },
-      { label: "Audit Score", value: averageAuditScore }
+      { label: "Audit Score", value: averageAuditScore },
+      { label: "Answer Score", value: averageAnswerScore }
     ],
-    [averageAuditScore, latestRuns, projects.length]
+    [averageAnswerScore, averageAuditScore, latestRuns, projects.length]
   );
 
   useEffect(() => {
@@ -300,6 +333,11 @@ function App() {
       items.map(async (project) => [project.id, await fetchProjectContentAnalysis(project.id)] as const)
     );
     setContentAnalyses(Object.fromEntries(contentEntries));
+
+    const answerEntries = await Promise.all(
+      items.map(async (project) => [project.id, await fetchProjectAnswerAnalysis(project.id)] as const)
+    );
+    setAnswerAnalyses(Object.fromEntries(answerEntries));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -352,11 +390,13 @@ function App() {
       const findings = await fetchProjectAuditFindings(project.id);
       const summary = await fetchProjectAuditSummary(project.id);
       const contentAnalysis = await fetchProjectContentAnalysis(project.id);
+      const answerAnalysis = await fetchProjectAnswerAnalysis(project.id);
       setCrawlRuns((current) => ({ ...current, [project.id]: [run, ...(current[project.id] ?? [])] }));
       setCrawlPages((current) => ({ ...current, [project.id]: pages }));
       setAuditFindings((current) => ({ ...current, [project.id]: findings }));
       setAuditSummaries((current) => ({ ...current, [project.id]: summary }));
       setContentAnalyses((current) => ({ ...current, [project.id]: contentAnalysis }));
+      setAnswerAnalyses((current) => ({ ...current, [project.id]: answerAnalysis }));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not start crawl");
     } finally {
@@ -636,6 +676,26 @@ function App() {
                             <span>{Math.round(analysis.confidence * 100)}%</span>
                           </div>
                           <strong>{analysis.primary_topic}</strong>
+                          <small>{analysis.url}</small>
+                        </article>
+                      ))}
+                    </div>
+                  ) : null}
+                  {answerAnalyses[project.id]?.length ? (
+                    <div className="answer-analysis">
+                      <div className="section-label">
+                        <strong>Answer Readiness</strong>
+                        <span>{answerAnalyses[project.id].length}</span>
+                      </div>
+                      {answerAnalyses[project.id].slice(0, 4).map((analysis) => (
+                        <article className="answer-row" data-grade={analysis.answer_grade} key={analysis.id}>
+                          <div>
+                            <span>{analysis.answer_score}</span>
+                            <span>{analysis.answer_grade}</span>
+                            <span>{analysis.answer_location}</span>
+                          </div>
+                          <strong>{analysis.direct_answer_present ? "Direct answer found" : "Direct answer missing"}</strong>
+                          <p>{analysis.candidate_answer || analysis.recommendations[0]}</p>
                           <small>{analysis.url}</small>
                         </article>
                       ))}
