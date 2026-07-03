@@ -173,3 +173,20 @@ class PageEntityAnalysis(BaseModel):
     evidence: list[str]
     recommendations: list[str]
     created_at: str
+
+
+class PageEvidenceAnalysis(BaseModel):
+    id: int
+    crawl_run_id: int
+    crawl_page_id: int
+    url: str
+    evidence_score: int
+    evidence_grade: str
+    stat_mentions: list[str]
+    citation_phrases: list[str]
+    proof_phrases: list[str]
+    schema_signals: list[str]
+    external_link_count: int
+    evidence: list[str]
+    recommendations: list[str]
+    created_at: str

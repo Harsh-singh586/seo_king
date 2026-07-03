@@ -169,6 +169,26 @@ SCHEMA: tuple[str, ...] = (
       FOREIGN KEY(crawl_page_id) REFERENCES crawl_pages(id) ON DELETE CASCADE
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS page_evidence_analysis (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      crawl_run_id INTEGER NOT NULL,
+      crawl_page_id INTEGER NOT NULL,
+      url TEXT NOT NULL,
+      evidence_score INTEGER NOT NULL,
+      evidence_grade TEXT NOT NULL,
+      stat_mentions_json TEXT NOT NULL DEFAULT '[]',
+      citation_phrases_json TEXT NOT NULL DEFAULT '[]',
+      proof_phrases_json TEXT NOT NULL DEFAULT '[]',
+      schema_signals_json TEXT NOT NULL DEFAULT '[]',
+      external_link_count INTEGER NOT NULL DEFAULT 0,
+      evidence_json TEXT NOT NULL DEFAULT '[]',
+      recommendations_json TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(crawl_run_id) REFERENCES crawl_runs(id) ON DELETE CASCADE,
+      FOREIGN KEY(crawl_page_id) REFERENCES crawl_pages(id) ON DELETE CASCADE
+    )
+    """,
 )
 
 

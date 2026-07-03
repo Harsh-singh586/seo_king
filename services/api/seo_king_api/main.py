@@ -9,6 +9,7 @@ from .content_analysis import analyze_page_content, save_page_content_analysis
 from .crawler import run_crawl
 from .database import connect, initialize_database, join_lines, row_to_dict, split_lines
 from .entity_analysis import analyze_entity_clarity, save_entity_clarity
+from .evidence_analysis import analyze_evidence, save_evidence_analysis
 from .faq_analysis import analyze_faq_coverage, save_faq_coverage
 from .models import (
     AuditFinding,
@@ -19,6 +20,7 @@ from .models import (
     PageAnswerAnalysis,
     PageContentAnalysis,
     PageEntityAnalysis,
+    PageEvidenceAnalysis,
     PageFaqAnalysis,
     Project,
     ProjectCreate,
@@ -136,6 +138,17 @@ def serialize_page_entity_analysis(row) -> PageEntityAnalysis:
     return PageEntityAnalysis(**data)
 
 
+def serialize_page_evidence_analysis(row) -> PageEvidenceAnalysis:
+    data = row_to_dict(row)
+    data["stat_mentions"] = load_json(data.pop("stat_mentions_json"), [])
+    data["citation_phrases"] = load_json(data.pop("citation_phrases_json"), [])
+    data["proof_phrases"] = load_json(data.pop("proof_phrases_json"), [])
+    data["schema_signals"] = load_json(data.pop("schema_signals_json"), [])
+    data["evidence"] = load_json(data.pop("evidence_json"), [])
+    data["recommendations"] = load_json(data.pop("recommendations_json"), [])
+    return PageEvidenceAnalysis(**data)
+
+
 def load_page_content_analysis_rows(connection, crawl_run_id: int):
     return connection.execute(
         """
@@ -179,6 +192,18 @@ def load_page_entity_analysis_rows(connection, crawl_run_id: int):
         FROM page_entity_analysis
         WHERE crawl_run_id = ?
         ORDER BY entity_score ASC, id ASC
+        """,
+        (crawl_run_id,),
+    ).fetchall()
+
+
+def load_page_evidence_analysis_rows(connection, crawl_run_id: int):
+    return connection.execute(
+        """
+        SELECT *
+        FROM page_evidence_analysis
+        WHERE crawl_run_id = ?
+        ORDER BY evidence_score ASC, id ASC
         """,
         (crawl_run_id,),
     ).fetchall()
@@ -252,6 +277,8 @@ def create_crawl_run(project_id: int, payload: CrawlRunCreate) -> CrawlRun:
         save_faq_coverage(connection, crawl_run_id, faq_analyses)
         entity_analyses = analyze_entity_clarity(connection, crawl_run_id)
         save_entity_clarity(connection, crawl_run_id, entity_analyses)
+        evidence_analyses = analyze_evidence(connection, crawl_run_id)
+        save_evidence_analysis(connection, crawl_run_id, evidence_analyses)
         connection.commit()
         row = connection.execute("SELECT * FROM crawl_runs WHERE id = ?", (crawl_run_id,)).fetchone()
 
@@ -337,6 +364,16 @@ def list_crawl_entity_analysis(crawl_run_id: int) -> list[PageEntityAnalysis]:
             raise HTTPException(status_code=404, detail="Crawl run not found")
         rows = load_page_entity_analysis_rows(connection, crawl_run_id)
     return [serialize_page_entity_analysis(row) for row in rows]
+
+
+@app.get("/crawl-runs/{crawl_run_id}/evidence-analysis", response_model=list[PageEvidenceAnalysis])
+def list_crawl_evidence_analysis(crawl_run_id: int) -> list[PageEvidenceAnalysis]:
+    with connect(settings.database_path) as connection:
+        crawl_run = connection.execute("SELECT id FROM crawl_runs WHERE id = ?", (crawl_run_id,)).fetchone()
+        if crawl_run is None:
+            raise HTTPException(status_code=404, detail="Crawl run not found")
+        rows = load_page_evidence_analysis_rows(connection, crawl_run_id)
+    return [serialize_page_evidence_analysis(row) for row in rows]
 
 
 @app.get("/crawl-runs/{crawl_run_id}/audit-findings", response_model=list[AuditFinding])
@@ -438,3 +475,16 @@ def list_project_entity_analysis(project_id: int) -> list[PageEntityAnalysis]:
             return []
         rows = load_page_entity_analysis_rows(connection, latest_run["id"])
     return [serialize_page_entity_analysis(row) for row in rows]
+
+
+@app.get("/projects/{project_id}/evidence-analysis", response_model=list[PageEvidenceAnalysis])
+def list_project_evidence_analysis(project_id: int) -> list[PageEvidenceAnalysis]:
+    with connect(settings.database_path) as connection:
+        project = connection.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if project is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+        latest_run = latest_crawl_run_for_project(connection, project_id)
+        if latest_run is None:
+            return []
+        rows = load_page_evidence_analysis_rows(connection, latest_run["id"])
+    return [serialize_page_evidence_analysis(row) for row in rows]
