@@ -1,8 +1,18 @@
+import re
+
 import httpx
 
 from .content_brief import generate_brief
 
 OPENAI_CHAT_COMPLETIONS_URL = "https://api.openai.com/v1/chat/completions"
+
+TITLE_SYSTEM_PROMPT = (
+    "You generate blog article title options for a real local business's SEO/AEO content. Titles "
+    "must be specific to the given topic/query and business, natural-sounding (not clickbait), "
+    "include the core keyword phrase naturally, and stay under 60 characters where possible for "
+    "search snippet display. Return exactly {count} titles as a plain numbered list, one per line, "
+    "with no extra commentary."
+)
 
 SYSTEM_PROMPT = (
     "You are an expert content writer producing SEO, AEO (answer engine optimization), and GEO "
@@ -51,18 +61,11 @@ def build_user_prompt(brief: dict, project) -> str:
     return "\n".join(lines)
 
 
-def generate_article_text(brief: dict, project, settings) -> str:
+def call_openai_chat(messages: list[dict], settings, temperature: float = 0.7) -> str:
     if not settings.openai_api_key:
         raise ArticleGenerationError("OPENAI_API_KEY is not configured.")
 
-    payload = {
-        "model": settings.openai_model,
-        "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": build_user_prompt(brief, project)},
-        ],
-        "temperature": 0.7,
-    }
+    payload = {"model": settings.openai_model, "messages": messages, "temperature": temperature}
     try:
         with httpx.Client(timeout=90) as client:
             response = client.post(
@@ -76,8 +79,41 @@ def generate_article_text(brief: dict, project, settings) -> str:
     except httpx.HTTPError as exc:
         raise ArticleGenerationError(f"Could not reach OpenAI API: {exc}") from exc
 
-    data = response.json()
-    return data["choices"][0]["message"]["content"]
+    return response.json()["choices"][0]["message"]["content"]
+
+
+def generate_article_text(brief: dict, project, settings) -> str:
+    return call_openai_chat(
+        [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": build_user_prompt(brief, project)},
+        ],
+        settings,
+        temperature=0.7,
+    )
+
+
+def generate_title_suggestions(topic: str, project, settings, count: int = 8) -> list[str]:
+    prompt = (
+        f"Business name: {project['name']}\n"
+        f"Business description: {project['business_description'] or 'Not provided.'}\n"
+        f"Topic/query to write a blog title for: {topic}\n\n"
+        f"Generate {count} distinct blog title options for this topic."
+    )
+    content = call_openai_chat(
+        [
+            {"role": "system", "content": TITLE_SYSTEM_PROMPT.format(count=count)},
+            {"role": "user", "content": prompt},
+        ],
+        settings,
+        temperature=0.8,
+    )
+    titles = []
+    for line in content.splitlines():
+        cleaned = re.sub(r"^\s*(\d+[.)]|-)\s*", "", line.strip()).strip()
+        if cleaned:
+            titles.append(cleaned)
+    return titles[:count]
 
 
 def get_generated_article(connection, task_id: int) -> dict | None:

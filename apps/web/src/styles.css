@@ -1063,6 +1063,73 @@ h2 {
   padding-top: 10px;
 }
 
+.gsc-panel {
+  border-top: 1px solid #dfe7e9;
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+}
+
+.gsc-message {
+  color: #2f7d79;
+  font-size: 13px;
+  margin: 0;
+}
+
+.gsc-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.gsc-row {
+  border: 1px solid #dfe7e9;
+  border-left: 4px solid #2f7d79;
+  border-radius: 8px;
+  display: grid;
+  gap: 5px;
+  padding: 10px;
+}
+
+.gsc-row div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gsc-row div span {
+  background: #edf2f3;
+  border-radius: 8px;
+  color: #3a5056;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 4px 7px;
+  text-transform: uppercase;
+}
+
+.gsc-row strong {
+  font-size: 13px;
+}
+
+.gsc-row small {
+  color: #5c6f76;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.gsc-titles {
+  display: grid;
+  gap: 3px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.gsc-titles li {
+  color: #4d5f65;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
 .execution-week {
   display: grid;
   gap: 4px;

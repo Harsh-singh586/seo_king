@@ -41,6 +41,7 @@ Issue types:
 | SEO-9 | Epic | Backlink and authority radar | P2 | Backlog |
 | SEO-10 | Epic | Reports, exports, and Obsidian workflow | P2 | In Progress |
 | SEO-11 | Epic | AI article generation (E-E-A-T guided) | P2 | Done |
+| SEO-12 | Epic | Quick-win topic discovery (Search Console) and title generation | P2 | Done |
 
 ## MVP Epics and Stories
 
@@ -264,6 +265,35 @@ Acceptance criteria:
 - Requires `OPENAI_API_KEY` in `.env` (unprefixed, shared with other local tooling) - the
   feature fails clearly with a 502 if the key is missing or the API call fails, rather than
   silently returning empty content.
+
+### SEO-12: Quick-Win Topic Discovery (Search Console) and Title Generation
+
+Find topics that can realistically rank quickly using real ranking data rather than guessing at
+competition. Researched first (2026-07-04): scraping Google Autocomplete/PAA violates Google's
+ToS (same conclusion as the SEO-91 spike); the one legitimate, free, ToS-compliant signal is
+"striking distance" keywords from the user's own Google Search Console data - queries already
+ranking position 11-20 with real impressions, which are the standard professional technique for
+finding genuine quick-win opportunities. Blog title generation reuses the OpenAI pipeline built
+for SEO-11 rather than being a separate subsystem.
+
+| Key | Type | Summary | Priority | Status |
+| --- | --- | --- | --- | --- |
+| SEO-121 | Story | Google Search Console OAuth connect flow per project | P2 | Done |
+| SEO-122 | Story | Fetch and surface striking-distance keywords (position 11-20) | P2 | Done |
+| SEO-123 | Story | Generate blog title suggestions for a topic/keyword via OpenAI | P2 | Done |
+
+Acceptance criteria:
+
+- Connecting a project to Search Console uses real Google OAuth (the user creates their own
+  OAuth client in Google Cloud Console and supplies `GOOGLE_OAUTH_CLIENT_ID`/
+  `GOOGLE_OAUTH_CLIENT_SECRET` in `.env`) - no scraping of Google search results or autocomplete.
+- Striking-distance keywords are computed from real Search Console Search Analytics data
+  (position 11-20, last 90 days), not estimated or guessed.
+- Title suggestions are generated per topic/keyword on demand via the existing OpenAI
+  integration, grounded in the real project's business description.
+- Disconnecting a project removes its stored tokens and cached keyword data.
+- All external calls (OAuth, Search Analytics, OpenAI) fail with a clear error rather than
+  silently returning empty/fake data.
 
 ## Initial Sprint 1
 

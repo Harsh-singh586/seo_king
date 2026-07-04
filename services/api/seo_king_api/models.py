@@ -393,3 +393,33 @@ class GeneratedArticle(BaseModel):
     article_markdown: str
     model: str
     created_at: str
+
+
+class TitleSuggestionRequest(BaseModel):
+    topic: str
+
+
+class TitleSuggestionResponse(BaseModel):
+    topic: str
+    titles: list[str]
+
+
+class GscStatus(BaseModel):
+    connected: bool
+    site_url: str | None = None
+
+
+class GscAuthUrl(BaseModel):
+    auth_url: str
+
+
+class GscStrikingDistanceKeyword(BaseModel):
+    id: int
+    project_id: int
+    query: str
+    page: str
+    impressions: int
+    clicks: int
+    position: float
+    ctr: float
+    fetched_at: str

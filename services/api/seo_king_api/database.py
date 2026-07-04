@@ -254,6 +254,33 @@ SCHEMA: tuple[str, ...] = (
       FOREIGN KEY(project_id) REFERENCES projects(id) ON DELETE CASCADE
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS gsc_connections (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      project_id INTEGER NOT NULL UNIQUE,
+      site_url TEXT NOT NULL,
+      refresh_token TEXT NOT NULL,
+      access_token TEXT NOT NULL DEFAULT '',
+      access_token_expires_at TEXT,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(project_id) REFERENCES projects(id) ON DELETE CASCADE
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS gsc_striking_distance_keywords (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      project_id INTEGER NOT NULL,
+      query TEXT NOT NULL,
+      page TEXT NOT NULL,
+      impressions INTEGER NOT NULL DEFAULT 0,
+      clicks INTEGER NOT NULL DEFAULT 0,
+      position REAL NOT NULL DEFAULT 0,
+      ctr REAL NOT NULL DEFAULT 0,
+      fetched_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(project_id) REFERENCES projects(id) ON DELETE CASCADE
+    )
+    """,
 )
 
 

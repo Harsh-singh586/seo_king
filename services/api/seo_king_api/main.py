@@ -1,13 +1,19 @@
 import json
 
 from fastapi import FastAPI, HTTPException, Response
+from fastapi.responses import RedirectResponse
 
 from .ai_crawler_analysis import analyze_ai_crawler_access, save_ai_crawler_access
 from .answer_analysis import analyze_answer_readiness, save_answer_readiness
 from .audit import analyze_audit_findings, save_audit_findings
 from .config import get_settings
 from .content_analysis import analyze_page_content, save_page_content_analysis
-from .article_generation import ArticleGenerationError, generate_and_save_article, get_generated_article
+from .article_generation import (
+    ArticleGenerationError,
+    generate_and_save_article,
+    generate_title_suggestions,
+    get_generated_article,
+)
 from .content_brief import generate_brief, render_brief_markdown
 from .crawler import run_crawl
 from .database import connect, initialize_database, join_lines, row_to_dict, split_lines
@@ -24,6 +30,9 @@ from .models import (
     CrawlRunCreate,
     ExecutionPlan,
     GeneratedArticle,
+    GscAuthUrl,
+    GscStatus,
+    GscStrikingDistanceKeyword,
     Opportunity,
     OpportunityTask,
     PageAnswerAnalysis,
@@ -37,9 +46,21 @@ from .models import (
     ProjectReport,
     SearchBotAccess,
     TaskStatusUpdate,
+    TitleSuggestionRequest,
+    TitleSuggestionResponse,
     TopicResearch,
 )
 from .execution_plan import analyze_execution_plan_for_project, analyze_execution_plan_for_run
+from .gsc_integration import (
+    GscError,
+    build_auth_url,
+    disconnect as gsc_disconnect,
+    exchange_code_for_tokens,
+    get_connection,
+    list_striking_distance_keywords,
+    save_connection,
+    sync_striking_distance_keywords,
+)
 from .opportunities import analyze_opportunities_for_project, analyze_opportunities_for_run
 from .project_graph import build_project_graph
 from .project_report import build_project_report, render_report_html, render_report_markdown
@@ -748,6 +769,90 @@ def get_project_report_html(project_id: int) -> Response:
     if report is None:
         raise HTTPException(status_code=404, detail="Project not found")
     return Response(content=render_report_html(report), media_type="text/html")
+
+
+@app.get("/projects/{project_id}/gsc/auth-url", response_model=GscAuthUrl)
+def get_gsc_auth_url(project_id: int) -> GscAuthUrl:
+    with connect(settings.database_path) as connection:
+        project = connection.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if project is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+    try:
+        auth_url = build_auth_url(project_id, settings)
+    except GscError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return GscAuthUrl(auth_url=auth_url)
+
+
+@app.get("/gsc/callback")
+def get_gsc_callback(code: str, state: str) -> RedirectResponse:
+    project_id = int(state)
+    with connect(settings.database_path) as connection:
+        project = connection.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if project is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+        try:
+            tokens = exchange_code_for_tokens(code, settings)
+            site_url = project["domain"] if project["domain"].endswith("/") else f"{project['domain']}/"
+            save_connection(connection, project_id, site_url, tokens)
+        except GscError as exc:
+            return RedirectResponse(url=f"{settings.frontend_base_url}/?gsc_error={exc}")
+    return RedirectResponse(url=f"{settings.frontend_base_url}/?gsc_connected={project_id}")
+
+
+@app.get("/projects/{project_id}/gsc/status", response_model=GscStatus)
+def get_gsc_status(project_id: int) -> GscStatus:
+    with connect(settings.database_path) as connection:
+        project = connection.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if project is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+        row = get_connection(connection, project_id)
+    return GscStatus(connected=row is not None, site_url=row["site_url"] if row else None)
+
+
+@app.delete("/projects/{project_id}/gsc/connection", status_code=204)
+def delete_gsc_connection(project_id: int) -> None:
+    with connect(settings.database_path) as connection:
+        project = connection.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if project is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+        gsc_disconnect(connection, project_id)
+
+
+@app.post("/projects/{project_id}/gsc/sync", response_model=list[GscStrikingDistanceKeyword])
+def post_gsc_sync(project_id: int) -> list[GscStrikingDistanceKeyword]:
+    with connect(settings.database_path) as connection:
+        project = connection.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if project is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+        try:
+            keywords = sync_striking_distance_keywords(connection, project_id, settings)
+        except GscError as exc:
+            raise HTTPException(status_code=502, detail=str(exc))
+    return [GscStrikingDistanceKeyword(**keyword) for keyword in keywords]
+
+
+@app.get("/projects/{project_id}/gsc/striking-distance", response_model=list[GscStrikingDistanceKeyword])
+def list_gsc_striking_distance(project_id: int) -> list[GscStrikingDistanceKeyword]:
+    with connect(settings.database_path) as connection:
+        project = connection.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if project is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+        keywords = list_striking_distance_keywords(connection, project_id)
+    return [GscStrikingDistanceKeyword(**keyword) for keyword in keywords]
+
+
+@app.post("/projects/{project_id}/title-suggestions", response_model=TitleSuggestionResponse)
+def post_title_suggestions(project_id: int, payload: TitleSuggestionRequest) -> TitleSuggestionResponse:
+    with connect(settings.database_path) as connection:
+        project = connection.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if project is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+        try:
+            titles = generate_title_suggestions(payload.topic, project, settings)
+        except ArticleGenerationError as exc:
+            raise HTTPException(status_code=502, detail=str(exc))
+    return TitleSuggestionResponse(topic=payload.topic, titles=titles)
 
 
 @app.get("/tasks/{task_id}/brief.md")

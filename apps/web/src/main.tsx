@@ -373,6 +373,23 @@ type GeneratedArticle = {
   created_at: string;
 };
 
+type GscStatus = {
+  connected: boolean;
+  site_url: string | null;
+};
+
+type GscStrikingDistanceKeyword = {
+  id: number;
+  project_id: number;
+  query: string;
+  page: string;
+  impressions: number;
+  clicks: number;
+  position: number;
+  ctr: number;
+  fetched_at: string;
+};
+
 type OpportunityTask = {
   id: number;
   project_id: number;
@@ -613,6 +630,54 @@ async function generateTaskArticle(taskId: number) {
   return (await response.json()) as GeneratedArticle;
 }
 
+async function fetchGscStatus(projectId: number) {
+  const response = await fetch(`/api/projects/${projectId}/gsc/status`);
+  if (!response.ok) throw new Error("Could not load Search Console status");
+  return (await response.json()) as GscStatus;
+}
+
+async function fetchGscAuthUrl(projectId: number) {
+  const response = await fetch(`/api/projects/${projectId}/gsc/auth-url`);
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.detail ?? "Could not get Search Console connect link");
+  }
+  return ((await response.json()) as { auth_url: string }).auth_url;
+}
+
+async function disconnectGsc(projectId: number) {
+  const response = await fetch(`/api/projects/${projectId}/gsc/connection`, { method: "DELETE" });
+  if (!response.ok) throw new Error("Could not disconnect Search Console");
+}
+
+async function syncGscStrikingDistance(projectId: number) {
+  const response = await fetch(`/api/projects/${projectId}/gsc/sync`, { method: "POST" });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.detail ?? "Could not sync Search Console data");
+  }
+  return (await response.json()) as GscStrikingDistanceKeyword[];
+}
+
+async function fetchGscStrikingDistance(projectId: number) {
+  const response = await fetch(`/api/projects/${projectId}/gsc/striking-distance`);
+  if (!response.ok) throw new Error("Could not load striking-distance keywords");
+  return (await response.json()) as GscStrikingDistanceKeyword[];
+}
+
+async function suggestTitles(projectId: number, topic: string) {
+  const response = await fetch(`/api/projects/${projectId}/title-suggestions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ topic })
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.detail ?? "Could not generate title suggestions");
+  }
+  return ((await response.json()) as { topic: string; titles: string[] }).titles;
+}
+
 async function updateTaskStatus(taskId: number, status: string) {
   const response = await fetch(`/api/tasks/${taskId}/status`, {
     method: "PATCH",
@@ -654,6 +719,12 @@ function App() {
   const [articles, setArticles] = useState<Record<number, GeneratedArticle>>({});
   const [articleLoading, setArticleLoading] = useState<number | null>(null);
   const [articleError, setArticleError] = useState<Record<number, string>>({});
+  const [gscStatuses, setGscStatuses] = useState<Record<number, GscStatus | null>>({});
+  const [gscKeywords, setGscKeywords] = useState<Record<number, GscStrikingDistanceKeyword[]>>({});
+  const [gscSyncing, setGscSyncing] = useState<number | null>(null);
+  const [gscMessage, setGscMessage] = useState<string | null>(null);
+  const [titleSuggestions, setTitleSuggestions] = useState<Record<number, string[]>>({});
+  const [titleLoading, setTitleLoading] = useState<number | null>(null);
   const [graphs, setGraphs] = useState<Record<number, ProjectGraph | null>>({});
   const [selectedGraphNodeId, setSelectedGraphNodeId] = useState<Record<number, string | null>>({});
   const [graphTypeFilters, setGraphTypeFilters] = useState<Record<number, Record<string, boolean>>>({});
@@ -759,6 +830,23 @@ function App() {
       .finally(() => setLoading(false));
   }, []);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const connectedProjectId = params.get("gsc_connected");
+    const gscError = params.get("gsc_error");
+    if (connectedProjectId) {
+      setGscMessage("Search Console connected.");
+      fetchGscStatus(Number(connectedProjectId)).then((status) => {
+        setGscStatuses((current) => ({ ...current, [Number(connectedProjectId)]: status }));
+      });
+    } else if (gscError) {
+      setGscMessage(`Search Console connection failed: ${gscError}`);
+    }
+    if (connectedProjectId || gscError) {
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  }, []);
+
   async function loadCrawlData(items: Project[]) {
     const runEntries = await Promise.all(
       items.map(async (project) => [project.id, await fetchProjectCrawlRuns(project.id)] as const)
@@ -851,6 +939,16 @@ function App() {
       items.map(async (project) => [project.id, await fetchProjectReport(project.id)] as const)
     );
     setReports(Object.fromEntries(reportEntries));
+
+    const gscStatusEntries = await Promise.all(
+      items.map(async (project) => [project.id, await fetchGscStatus(project.id)] as const)
+    );
+    setGscStatuses(Object.fromEntries(gscStatusEntries));
+
+    const gscKeywordEntries = await Promise.all(
+      items.map(async (project) => [project.id, await fetchGscStrikingDistance(project.id)] as const)
+    );
+    setGscKeywords(Object.fromEntries(gscKeywordEntries));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -986,6 +1084,52 @@ function App() {
       }));
     } finally {
       setArticleLoading(null);
+    }
+  }
+
+  async function handleConnectGsc(projectId: number) {
+    setError(null);
+    try {
+      const authUrl = await fetchGscAuthUrl(projectId);
+      window.location.href = authUrl;
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not start Search Console connection");
+    }
+  }
+
+  async function handleDisconnectGsc(projectId: number) {
+    setError(null);
+    try {
+      await disconnectGsc(projectId);
+      setGscStatuses((current) => ({ ...current, [projectId]: { connected: false, site_url: null } }));
+      setGscKeywords((current) => ({ ...current, [projectId]: [] }));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not disconnect Search Console");
+    }
+  }
+
+  async function handleSyncGsc(projectId: number) {
+    setGscSyncing(projectId);
+    setError(null);
+    try {
+      const keywords = await syncGscStrikingDistance(projectId);
+      setGscKeywords((current) => ({ ...current, [projectId]: keywords }));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not sync Search Console data");
+    } finally {
+      setGscSyncing(null);
+    }
+  }
+
+  async function handleSuggestTitles(projectId: number, keywordId: number, topic: string) {
+    setTitleLoading(keywordId);
+    try {
+      const titles = await suggestTitles(projectId, topic);
+      setTitleSuggestions((current) => ({ ...current, [keywordId]: titles }));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not generate title suggestions");
+    } finally {
+      setTitleLoading(null);
     }
   }
 
@@ -1504,6 +1648,83 @@ function App() {
                   ) : crawlRuns[project.id]?.[0] ? (
                     <p className="empty-state">No opportunities found for the latest crawl.</p>
                   ) : null}
+                  <div className="gsc-panel">
+                    <div className="section-label">
+                      <strong>Search Console Quick Wins</strong>
+                      {gscStatuses[project.id]?.connected ? (
+                        <span>{gscStatuses[project.id]!.site_url}</span>
+                      ) : null}
+                    </div>
+                    {gscMessage ? <p className="gsc-message">{gscMessage}</p> : null}
+                    {gscStatuses[project.id]?.connected ? (
+                      <>
+                        <div className="gsc-actions">
+                          <button
+                            className="brief-button"
+                            disabled={gscSyncing === project.id}
+                            onClick={() => handleSyncGsc(project.id)}
+                            type="button"
+                          >
+                            {gscSyncing === project.id ? "Syncing..." : "Sync Now"}
+                          </button>
+                          <button
+                            className="brief-close"
+                            onClick={() => handleDisconnectGsc(project.id)}
+                            type="button"
+                          >
+                            Disconnect
+                          </button>
+                        </div>
+                        {gscKeywords[project.id]?.length ? (
+                          gscKeywords[project.id].slice(0, 10).map((keyword) => (
+                            <article className="gsc-row" key={keyword.id}>
+                              <div>
+                                <span>Position {keyword.position.toFixed(1)}</span>
+                                <span>{keyword.impressions} impressions</span>
+                                <span>{keyword.clicks} clicks</span>
+                              </div>
+                              <strong>{keyword.query}</strong>
+                              <small>{keyword.page}</small>
+                              <button
+                                className="brief-button"
+                                disabled={titleLoading === keyword.id}
+                                onClick={() => handleSuggestTitles(project.id, keyword.id, keyword.query)}
+                                type="button"
+                              >
+                                {titleLoading === keyword.id ? "Generating..." : "Suggest Titles"}
+                              </button>
+                              {titleSuggestions[keyword.id]?.length ? (
+                                <ul className="gsc-titles">
+                                  {titleSuggestions[keyword.id].map((title, index) => (
+                                    <li key={index}>{title}</li>
+                                  ))}
+                                </ul>
+                              ) : null}
+                            </article>
+                          ))
+                        ) : (
+                          <p className="empty-state">
+                            No striking-distance keywords yet - click Sync Now, or none of your
+                            queries currently rank position 11-20.
+                          </p>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <p className="empty-state">
+                          Connect Search Console to find queries you already rank position 11-20
+                          for - real quick-win topics backed by your own ranking data.
+                        </p>
+                        <button
+                          className="brief-button"
+                          onClick={() => handleConnectGsc(project.id)}
+                          type="button"
+                        >
+                          Connect Search Console
+                        </button>
+                      </>
+                    )}
+                  </div>
                   {executionPlans[project.id] ? (
                     <div className="execution-plan">
                       <div className="section-label">
