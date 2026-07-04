@@ -92,10 +92,24 @@ def expected_questions_for(content_analysis) -> list[str]:
     expected = []
     expected.extend(EXPECTED_BY_PURPOSE.get(content_analysis["page_purpose"], ()))
     expected.extend(EXPECTED_BY_INTENT.get(content_analysis["search_intent"], ()))
-    unique = []
+
+    # EXPECTED_BY_PURPOSE and EXPECTED_BY_INTENT are concatenated above, and for
+    # the common case where they naturally align (e.g. a service_page is almost
+    # always commercial intent), the intent-level questions are near-duplicate
+    # rephrasings of the purpose-level ones ("What is included?" vs "What does
+    # this service include?"). Exact-string dedup misses these, so compare
+    # truncated term overlap instead - purpose-specific questions are kept
+    # since they're added first.
+    unique: list[str] = []
+    unique_terms: list[set[str]] = []
     for question in expected:
-        if question not in unique:
-            unique.append(question)
+        if question in unique:
+            continue
+        candidate_terms = truncated_terms(question)
+        if any(is_near_duplicate_question(candidate_terms, existing) for existing in unique_terms):
+            continue
+        unique.append(question)
+        unique_terms.append(candidate_terms)
     return unique
 
 
@@ -105,6 +119,20 @@ def question_terms(question: str) -> set[str]:
         for word in re.findall(r"[a-z][a-z0-9]{2,}", question.lower())
         if word not in {"and", "are", "can", "does", "for", "how", "the", "this", "what", "when", "why"}
     }
+
+
+def truncated_terms(question: str) -> set[str]:
+    # Truncating to 5 characters is a crude but effective way to match
+    # inflected variants of the same word ("include"/"included", "cost"/"costs")
+    # without a full stemming library.
+    return {word[:5] for word in question_terms(question)}
+
+
+def is_near_duplicate_question(candidate_terms: set[str], existing_terms: set[str]) -> bool:
+    if not candidate_terms or not existing_terms:
+        return False
+    overlap = len(candidate_terms & existing_terms)
+    return overlap / min(len(candidate_terms), len(existing_terms)) > 0.5
 
 
 def coverage_text(page, headings: list[str]) -> str:
