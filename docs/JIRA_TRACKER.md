@@ -42,6 +42,7 @@ Issue types:
 | SEO-10 | Epic | Reports, exports, and Obsidian workflow | P2 | In Progress |
 | SEO-11 | Epic | AI article generation (E-E-A-T guided) | P2 | Done |
 | SEO-12 | Epic | Quick-win topic discovery (Search Console) and title generation | P2 | Done |
+| SEO-13 | Epic | Content architecture gaps (audience landing pages, funnel topic ideation) | P2 | Backlog |
 
 ## MVP Epics and Stories
 
@@ -124,6 +125,7 @@ Analyze crawled pages for technical SEO, crawlability, and indexability issues.
 | SEO-45 | Story | Implement broken link checks | P1 | Done |
 | SEO-46 | Task | Add audit scoring model with evidence | P1 | Done |
 | SEO-47 | Story | Detect major search engine bots blocked by robots.txt | P0 | Done |
+| SEO-48 | Story | Flag slow server response time, missing/multiple H1, and missing image alt text | P2 | Backlog |
 
 Acceptance criteria:
 
@@ -132,6 +134,10 @@ Acceptance criteria:
 - Findings are grouped by category and page.
 - Scores are explainable, not opaque.
 - robots.txt access is checked per-bot (at minimum `Googlebot`, `Google-Extended`, `Bingbot`) rather than a single pass/fail - allowing one bot must never be assumed to allow another. A blocked `Googlebot`/`Bingbot` is a critical finding, distinct in severity from an AI-training-bot block.
+- Slow server response (`fetch_duration_ms`, already captured per page during crawl but never
+  turned into a finding), missing/multiple H1 tags, and images missing alt text are each flagged
+  as findings - surfaced from the "seo-strategy-guide.md" review (2026-07-04): the underlying data
+  already exists in `crawl_pages`, it was just never turned into audit findings.
 
 ### SEO-5: Content Quality, AEO, and GEO Analysis
 
@@ -146,6 +152,8 @@ Evaluate whether pages are useful, answer-ready, entity-clear, and suitable for 
 | SEO-55 | Story | Score evidence, citations, and original proof | P1 | Done |
 | SEO-56 | Story | Check AI crawler access recommendations | P2 | Done |
 | SEO-57 | Story | Keyword and topic research from intent, entities, and questions | P1 | Done |
+| SEO-58 | Task | Expand AI crawler access check to ClaudeBot and PerplexityBot | P2 | Backlog |
+| SEO-59 | Story | Generate `llms.txt` listing citation-worthy pages | P2 | Backlog |
 
 Acceptance criteria:
 
@@ -154,6 +162,11 @@ Acceptance criteria:
 - System identifies extractable answer blocks.
 - System flags pages that look thin, generic, or search-engine-first.
 - System can surface a topic/question map for a project derived from entity gaps, FAQ patterns, and (once available) competitor page content - without requiring a paid third-party keyword-volume API.
+- AI crawler access (`SEO-56`) checks `ClaudeBot` and `PerplexityBot` in addition to the existing
+  OpenAI bots - surfaced from the "seo-strategy-guide.md" review (2026-07-04), which explicitly
+  calls out both for AI citation visibility.
+- `llms.txt` can be generated for a project from data already collected (topic/entity coverage,
+  highest-evidence pages), matching the emerging (unofficial) convention the guide describes.
 
 ### SEO-6: SEO Knowledge Graph and Visualization
 
@@ -300,6 +313,7 @@ for SEO-11 rather than being a separate subsystem.
 | SEO-121 | Story | Google Search Console OAuth connect flow per project | P2 | Done |
 | SEO-122 | Story | Fetch and surface striking-distance keywords (position 11-20) | P2 | Done |
 | SEO-123 | Story | Generate blog title suggestions for a topic/keyword via OpenAI | P2 | Done |
+| SEO-124 | Story | Request indexing via Search Console URL Inspection API (launch velocity) | P2 | Backlog |
 
 Acceptance criteria:
 
@@ -313,6 +327,40 @@ Acceptance criteria:
 - Disconnecting a project removes its stored tokens and cached keyword data.
 - All external calls (OAuth, Search Analytics, OpenAI) fail with a clear error rather than
   silently returning empty/fake data.
+- A user can request indexing for a specific URL directly from the app via Search Console's URL
+  Inspection API, reusing the existing OAuth connection - surfaced from the "seo-strategy-guide.md"
+  review (2026-07-04)'s "launch velocity" advice (submit new URLs within 48-72 hours of publish).
+
+### SEO-13: Content Architecture Gaps (Audience Landing Pages, Funnel Topic Ideation)
+
+Surfaced from a review of an external SEO strategy guide (2026-07-04, "seo-strategy-guide.md").
+Two real gaps confirmed by tracing the actual code, not assumed: (1) `topic_research.py` only
+models two dimensions of specificity - `services` and `target_locations` - so it cannot represent
+"the same service, tailored to a specific audience/vertical" (e.g. `/website-design-for-salons`),
+which the guide calls out as a distinct, real page type; (2) title generation (`SEO-123`) only
+generates title variations for a topic already given to it - it does not ideate new pain-point/
+how-to/objection/comparison topics itself, which is what the guide's example blog topics
+("How to Get More Patients for Your Dental Clinic") actually require.
+
+| Key | Type | Summary | Priority | Status |
+| --- | --- | --- | --- | --- |
+| SEO-131 | Story | Add `target_audiences` project field and audience x service gap detection | P2 | Backlog |
+| SEO-132 | Task | Add `landing_page` purpose classification and expected-question template | P2 | Backlog |
+| SEO-133 | Story | Generate funnel-stage blog topic ideas (pain-point/how-to/objection/comparison) | P2 | Backlog |
+
+Acceptance criteria:
+
+- A project can declare target audiences/verticals (e.g. "Salons", "Dental Clinics") as a distinct
+  field from services and locations.
+- Gap detection can surface a missing audience-specific landing page (service x audience
+  combination) as its own opportunity type, distinct from a plain service-page gap - scoped
+  sensibly so it doesn't combinatorially explode across every service x audience pairing.
+- A new `landing_page` purpose has its own expected-question template matching the guide's
+  landing-page structure (pain points, differentiation, social proof, CTA, FAQ), distinct from the
+  existing `service_page` template.
+- Topic ideation (not just title generation) can produce pain-point, how-to, objection-handling,
+  and comparison topic candidates grounded in the project's real services/locations/audiences via
+  the existing OpenAI pipeline - reusing it rather than building a separate generation system.
 
 ## Initial Sprint 1
 
