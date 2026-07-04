@@ -963,7 +963,7 @@ h2 {
   line-height: 1.35;
 }
 
-.topic-gap-group li span {
+.topic-gap-type {
   background: #f7e8e0;
   border-radius: 8px;
   color: #c4511f;
@@ -972,6 +972,13 @@ h2 {
   margin-left: 6px;
   padding: 2px 6px;
   text-transform: uppercase;
+}
+
+.topic-gap-row {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
 }
 
 .topic-research p {

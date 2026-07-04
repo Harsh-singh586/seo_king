@@ -723,8 +723,8 @@ function App() {
   const [gscKeywords, setGscKeywords] = useState<Record<number, GscStrikingDistanceKeyword[]>>({});
   const [gscSyncing, setGscSyncing] = useState<number | null>(null);
   const [gscMessage, setGscMessage] = useState<string | null>(null);
-  const [titleSuggestions, setTitleSuggestions] = useState<Record<number, string[]>>({});
-  const [titleLoading, setTitleLoading] = useState<number | null>(null);
+  const [titleSuggestions, setTitleSuggestions] = useState<Record<string, string[]>>({});
+  const [titleLoading, setTitleLoading] = useState<string | null>(null);
   const [graphs, setGraphs] = useState<Record<number, ProjectGraph | null>>({});
   const [selectedGraphNodeId, setSelectedGraphNodeId] = useState<Record<number, string | null>>({});
   const [graphTypeFilters, setGraphTypeFilters] = useState<Record<number, Record<string, boolean>>>({});
@@ -1121,11 +1121,11 @@ function App() {
     }
   }
 
-  async function handleSuggestTitles(projectId: number, keywordId: number, topic: string) {
-    setTitleLoading(keywordId);
+  async function handleSuggestTitles(projectId: number, key: string, topic: string) {
+    setTitleLoading(key);
     try {
       const titles = await suggestTitles(projectId, topic);
-      setTitleSuggestions((current) => ({ ...current, [keywordId]: titles }));
+      setTitleSuggestions((current) => ({ ...current, [key]: titles }));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not generate title suggestions");
     } finally {
@@ -1587,11 +1587,33 @@ function App() {
                         <div className="topic-gap-group">
                           <strong>Topics with zero page coverage</strong>
                           <ul>
-                            {topicResearch[project.id]!.zero_coverage_topics.map((gap) => (
-                              <li key={gap.topic}>
-                                {gap.topic} <span>{gap.topic_type}</span>
-                              </li>
-                            ))}
+                            {topicResearch[project.id]!.zero_coverage_topics.map((gap) => {
+                              const titleKey = `gap-${project.id}-${gap.topic}`;
+                              return (
+                                <li key={gap.topic}>
+                                  <div className="topic-gap-row">
+                                    <span>
+                                      {gap.topic} <span className="topic-gap-type">{gap.topic_type}</span>
+                                    </span>
+                                    <button
+                                      className="brief-button"
+                                      disabled={titleLoading === titleKey}
+                                      onClick={() => handleSuggestTitles(project.id, titleKey, gap.topic)}
+                                      type="button"
+                                    >
+                                      {titleLoading === titleKey ? "Generating..." : "Suggest Titles"}
+                                    </button>
+                                  </div>
+                                  {titleSuggestions[titleKey]?.length ? (
+                                    <ul className="gsc-titles">
+                                      {titleSuggestions[titleKey].map((title, index) => (
+                                        <li key={index}>{title}</li>
+                                      ))}
+                                    </ul>
+                                  ) : null}
+                                </li>
+                              );
+                            })}
                           </ul>
                         </div>
                       ) : null}
@@ -1687,15 +1709,15 @@ function App() {
                               <small>{keyword.page}</small>
                               <button
                                 className="brief-button"
-                                disabled={titleLoading === keyword.id}
-                                onClick={() => handleSuggestTitles(project.id, keyword.id, keyword.query)}
+                                disabled={titleLoading === `gsc-${keyword.id}`}
+                                onClick={() => handleSuggestTitles(project.id, `gsc-${keyword.id}`, keyword.query)}
                                 type="button"
                               >
-                                {titleLoading === keyword.id ? "Generating..." : "Suggest Titles"}
+                                {titleLoading === `gsc-${keyword.id}` ? "Generating..." : "Suggest Titles"}
                               </button>
-                              {titleSuggestions[keyword.id]?.length ? (
+                              {titleSuggestions[`gsc-${keyword.id}`]?.length ? (
                                 <ul className="gsc-titles">
-                                  {titleSuggestions[keyword.id].map((title, index) => (
+                                  {titleSuggestions[`gsc-${keyword.id}`].map((title, index) => (
                                     <li key={index}>{title}</li>
                                   ))}
                                 </ul>
