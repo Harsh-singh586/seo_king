@@ -89,6 +89,50 @@ def build_outline(topic: str, questions: list[str]) -> list[str]:
     return [topic, *questions]
 
 
+def render_brief_markdown(brief: dict) -> str:
+    if brief["mode"] == "new_page":
+        mode_line = "New page"
+    else:
+        mode_line = f"Refresh existing page: {brief['target_url']}"
+
+    lines = [
+        f"# {brief['topic']}",
+        "",
+        f"**Source task:** {brief['source_title']} "
+        f"({brief['source_impact']} impact, {brief['source_effort']} effort)",
+        f"**Mode:** {mode_line}",
+        f"**Page purpose / intent:** {brief['page_purpose']} / {brief['search_intent']}",
+        "",
+        "## Outline",
+        "",
+    ]
+    lines.extend(f"- {heading}" for heading in brief["outline"])
+
+    lines.extend(["", "## Questions to Answer", ""])
+    lines.extend(f"- {question}" for question in brief["questions_to_answer"])
+
+    lines.extend(["", "## Entities to Include", ""])
+    if brief["entities_to_include"]:
+        lines.extend(f"- {entity}" for entity in brief["entities_to_include"])
+    else:
+        lines.append("- None")
+
+    lines.extend(["", "## Answer Block Suggestions", ""])
+    lines.extend(f"- {suggestion}" for suggestion in brief["answer_block_suggestions"])
+
+    lines.extend(["", "## Schema Recommendations", ""])
+    lines.extend(f"- {schema_type}" for schema_type in brief["schema_recommendations"])
+
+    lines.extend(["", "## Internal Link Suggestions", ""])
+    if brief["internal_link_suggestions"]:
+        lines.extend(f"- {link['url']} — {link['reason']}" for link in brief["internal_link_suggestions"])
+    else:
+        lines.append("- None found in the latest crawl.")
+
+    lines.append("")
+    return "\n".join(lines)
+
+
 def generate_brief(connection, task_id: int) -> dict | None:
     task = connection.execute("SELECT * FROM opportunity_tasks WHERE id = ?", (task_id,)).fetchone()
     if task is None:

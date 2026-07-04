@@ -1,13 +1,13 @@
 import json
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
 
 from .ai_crawler_analysis import analyze_ai_crawler_access, save_ai_crawler_access
 from .answer_analysis import analyze_answer_readiness, save_answer_readiness
 from .audit import analyze_audit_findings, save_audit_findings
 from .config import get_settings
 from .content_analysis import analyze_page_content, save_page_content_analysis
-from .content_brief import generate_brief
+from .content_brief import generate_brief, render_brief_markdown
 from .crawler import run_crawl
 from .database import connect, initialize_database, join_lines, row_to_dict, split_lines
 from .entity_analysis import analyze_entity_clarity, save_entity_clarity
@@ -684,3 +684,17 @@ def get_task_brief(task_id: int) -> ContentBrief:
     if brief is None:
         raise HTTPException(status_code=404, detail="Task not found")
     return ContentBrief(**brief)
+
+
+@app.get("/tasks/{task_id}/brief.md")
+def get_task_brief_markdown(task_id: int) -> Response:
+    with connect(settings.database_path) as connection:
+        brief = generate_brief(connection, task_id)
+    if brief is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    markdown = render_brief_markdown(brief)
+    return Response(
+        content=markdown,
+        media_type="text/markdown",
+        headers={"Content-Disposition": f'attachment; filename="brief-task-{task_id}.md"'},
+    )

@@ -1410,15 +1410,23 @@ function App() {
                     <div className="content-brief">
                       <div className="section-label">
                         <strong>Content Brief</strong>
-                        <button
-                          className="brief-close"
-                          onClick={() =>
-                            setActiveBriefTaskId((current) => ({ ...current, [project.id]: null }))
-                          }
-                          type="button"
-                        >
-                          Close
-                        </button>
+                        <span className="brief-actions">
+                          <a
+                            className="brief-export"
+                            href={`/api/tasks/${activeBriefTaskId[project.id]}/brief.md`}
+                          >
+                            Export Markdown
+                          </a>
+                          <button
+                            className="brief-close"
+                            onClick={() =>
+                              setActiveBriefTaskId((current) => ({ ...current, [project.id]: null }))
+                            }
+                            type="button"
+                          >
+                            Close
+                          </button>
+                        </span>
                       </div>
                       <p className="brief-source">
                         From task: {briefs[activeBriefTaskId[project.id]!].source_title} (
