@@ -271,6 +271,33 @@ type Opportunity = {
   source_finding_type: string;
 };
 
+type InternalLinkSuggestion = {
+  url: string;
+  reason: string;
+};
+
+type ContentBrief = {
+  task_id: number;
+  project_id: number;
+  mode: string;
+  target_url: string;
+  topic: string;
+  page_purpose: string;
+  search_intent: string;
+  outline: string[];
+  questions_to_answer: string[];
+  entities_to_include: string[];
+  answer_block_suggestions: string[];
+  schema_recommendations: string[];
+  internal_link_suggestions: InternalLinkSuggestion[];
+  evidence: string[];
+  source_task_type: string;
+  source_category: string;
+  source_title: string;
+  source_impact: string;
+  source_effort: string;
+};
+
 type OpportunityTask = {
   id: number;
   project_id: number;
@@ -453,6 +480,12 @@ async function fetchProjectTasks(projectId: number) {
   return (await response.json()) as OpportunityTask[];
 }
 
+async function fetchTaskBrief(taskId: number) {
+  const response = await fetch(`/api/tasks/${taskId}/brief`);
+  if (!response.ok) throw new Error("Could not generate content brief");
+  return (await response.json()) as ContentBrief;
+}
+
 async function updateTaskStatus(taskId: number, status: string) {
   const response = await fetch(`/api/tasks/${taskId}/status`, {
     method: "PATCH",
@@ -488,6 +521,9 @@ function App() {
   const [opportunities, setOpportunities] = useState<Record<number, Opportunity[]>>({});
   const [executionPlans, setExecutionPlans] = useState<Record<number, ExecutionPlan | null>>({});
   const [tasks, setTasks] = useState<Record<number, OpportunityTask[]>>({});
+  const [activeBriefTaskId, setActiveBriefTaskId] = useState<Record<number, number | null>>({});
+  const [briefs, setBriefs] = useState<Record<number, ContentBrief>>({});
+  const [briefLoading, setBriefLoading] = useState<number | null>(null);
   const [crawlingProjectId, setCrawlingProjectId] = useState<number | null>(null);
   const [activeSection, setActiveSection] = useState<string>("Dashboard");
   const showAudit = activeSection === "Dashboard" || activeSection === "Audit";
@@ -762,6 +798,20 @@ function App() {
       }));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not update task status");
+    }
+  }
+
+  async function handleGenerateBrief(projectId: number, taskId: number) {
+    setBriefLoading(taskId);
+    setError(null);
+    try {
+      const brief = await fetchTaskBrief(taskId);
+      setBriefs((current) => ({ ...current, [taskId]: brief }));
+      setActiveBriefTaskId((current) => ({ ...current, [projectId]: taskId }));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not generate content brief");
+    } finally {
+      setBriefLoading(null);
     }
   }
 
@@ -1341,11 +1391,84 @@ function App() {
                                       </option>
                                     ))}
                                   </select>
+                                  <button
+                                    className="brief-button"
+                                    disabled={briefLoading === task.id}
+                                    onClick={() => handleGenerateBrief(project.id, task.id)}
+                                    type="button"
+                                  >
+                                    {briefLoading === task.id ? "Generating..." : "Generate Brief"}
+                                  </button>
                                 </article>
                               ))}
                           </div>
                         ))}
                       </div>
+                    </div>
+                  ) : null}
+                  {activeBriefTaskId[project.id] && briefs[activeBriefTaskId[project.id]!] ? (
+                    <div className="content-brief">
+                      <div className="section-label">
+                        <strong>Content Brief</strong>
+                        <button
+                          className="brief-close"
+                          onClick={() =>
+                            setActiveBriefTaskId((current) => ({ ...current, [project.id]: null }))
+                          }
+                          type="button"
+                        >
+                          Close
+                        </button>
+                      </div>
+                      <p className="brief-source">
+                        From task: {briefs[activeBriefTaskId[project.id]!].source_title} (
+                        {briefs[activeBriefTaskId[project.id]!].source_impact} impact,{" "}
+                        {briefs[activeBriefTaskId[project.id]!].source_effort} effort)
+                      </p>
+                      <strong>{briefs[activeBriefTaskId[project.id]!].topic}</strong>
+                      <small>
+                        {briefs[activeBriefTaskId[project.id]!].mode === "new_page"
+                          ? "New page"
+                          : `Refresh: ${briefs[activeBriefTaskId[project.id]!].target_url}`}{" "}
+                        · {briefs[activeBriefTaskId[project.id]!].page_purpose} /{" "}
+                        {briefs[activeBriefTaskId[project.id]!].search_intent}
+                      </small>
+                      <div className="brief-section">
+                        <strong>Outline</strong>
+                        <ul>
+                          {briefs[activeBriefTaskId[project.id]!].outline.map((heading, index) => (
+                            <li key={index}>{heading}</li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div className="brief-section">
+                        <strong>Entities to include</strong>
+                        <p>{briefs[activeBriefTaskId[project.id]!].entities_to_include.join(", ") || "None"}</p>
+                      </div>
+                      <div className="brief-section">
+                        <strong>Answer block suggestions</strong>
+                        <ul>
+                          {briefs[activeBriefTaskId[project.id]!].answer_block_suggestions.map((item, index) => (
+                            <li key={index}>{item}</li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div className="brief-section">
+                        <strong>Schema recommendations</strong>
+                        <p>{briefs[activeBriefTaskId[project.id]!].schema_recommendations.join(", ")}</p>
+                      </div>
+                      {briefs[activeBriefTaskId[project.id]!].internal_link_suggestions.length ? (
+                        <div className="brief-section">
+                          <strong>Internal link suggestions</strong>
+                          <ul>
+                            {briefs[activeBriefTaskId[project.id]!].internal_link_suggestions.map((link) => (
+                              <li key={link.url}>
+                                {link.url} — {link.reason}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ) : null}
                     </div>
                   ) : null}
                     </>

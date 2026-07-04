@@ -37,7 +37,7 @@ Issue types:
 | SEO-5 | Epic | Content quality, AEO, and GEO analysis | P1 | Done |
 | SEO-6 | Epic | SEO knowledge graph and visualization | P1 | Backlog |
 | SEO-7 | Epic | Opportunity planning and task queue | P1 | Done |
-| SEO-8 | Epic | Content brief studio | P1 | Backlog |
+| SEO-8 | Epic | Content brief studio | P1 | In Progress |
 | SEO-9 | Epic | Backlink and authority radar | P2 | Backlog |
 | SEO-10 | Epic | Reports, exports, and Obsidian workflow | P2 | Backlog |
 
@@ -193,10 +193,10 @@ Generate high-quality, evidence-based briefs for new or refreshed pages.
 
 | Key | Type | Summary | Priority | Status |
 | --- | --- | --- | --- | --- |
-| SEO-81 | Story | Generate content brief from opportunity | P1 | Backlog |
-| SEO-82 | Story | Add AEO answer block suggestions | P1 | Backlog |
-| SEO-83 | Story | Add schema recommendations | P1 | Backlog |
-| SEO-84 | Story | Add internal link recommendations | P1 | Backlog |
+| SEO-81 | Story | Generate content brief from opportunity | P1 | Done |
+| SEO-82 | Story | Add AEO answer block suggestions | P1 | Done |
+| SEO-83 | Story | Add schema recommendations | P1 | Done |
+| SEO-84 | Story | Add internal link recommendations | P1 | Done |
 | SEO-85 | Story | Export brief as Markdown | P1 | Backlog |
 
 Acceptance criteria:

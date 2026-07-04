@@ -1212,6 +1212,83 @@ h2 {
   padding: 4px 6px;
 }
 
+.brief-button {
+  background: #172026;
+  border: none;
+  border-radius: 6px;
+  color: #ffffff;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 8px;
+}
+
+.brief-button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.content-brief {
+  border-top: 1px solid #dfe7e9;
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+}
+
+.brief-close {
+  background: none;
+  border: 1px solid #dfe7e9;
+  border-radius: 6px;
+  color: #3a5056;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+}
+
+.brief-source {
+  color: #5c6f76;
+  font-size: 12px;
+  margin: 0;
+}
+
+.content-brief > small {
+  color: #5c6f76;
+  font-size: 12px;
+}
+
+.brief-section {
+  display: grid;
+  gap: 4px;
+}
+
+.brief-section > strong {
+  color: #3a5056;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+.brief-section ul {
+  display: grid;
+  gap: 3px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.brief-section li {
+  color: #4d5f65;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.brief-section p {
+  color: #4d5f65;
+  font-size: 13px;
+  line-height: 1.4;
+  margin: 0;
+}
+
 .page-row {
   display: grid;
   grid-template-columns: 42px 1fr;

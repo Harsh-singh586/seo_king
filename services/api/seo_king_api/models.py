@@ -309,3 +309,30 @@ class OpportunityTask(BaseModel):
 
 class TaskStatusUpdate(BaseModel):
     status: str
+
+
+class InternalLinkSuggestion(BaseModel):
+    url: str
+    reason: str
+
+
+class ContentBrief(BaseModel):
+    task_id: int
+    project_id: int
+    mode: str
+    target_url: str
+    topic: str
+    page_purpose: str
+    search_intent: str
+    outline: list[str]
+    questions_to_answer: list[str]
+    entities_to_include: list[str]
+    answer_block_suggestions: list[str]
+    schema_recommendations: list[str]
+    internal_link_suggestions: list[InternalLinkSuggestion]
+    evidence: list[str]
+    source_task_type: str
+    source_category: str
+    source_title: str
+    source_impact: str
+    source_effort: str

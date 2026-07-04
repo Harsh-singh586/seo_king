@@ -7,6 +7,7 @@ from .answer_analysis import analyze_answer_readiness, save_answer_readiness
 from .audit import analyze_audit_findings, save_audit_findings
 from .config import get_settings
 from .content_analysis import analyze_page_content, save_page_content_analysis
+from .content_brief import generate_brief
 from .crawler import run_crawl
 from .database import connect, initialize_database, join_lines, row_to_dict, split_lines
 from .entity_analysis import analyze_entity_clarity, save_entity_clarity
@@ -18,6 +19,7 @@ from .models import (
     AuditSummary,
     CrawlPage,
     CrawlRun,
+    ContentBrief,
     CrawlRunCreate,
     ExecutionPlan,
     Opportunity,
@@ -673,3 +675,12 @@ def patch_task_status(task_id: int, payload: TaskStatusUpdate) -> OpportunityTas
             raise HTTPException(status_code=400, detail=str(exc))
         connection.commit()
     return OpportunityTask(**row_to_dict(row))
+
+
+@app.get("/tasks/{task_id}/brief", response_model=ContentBrief)
+def get_task_brief(task_id: int) -> ContentBrief:
+    with connect(settings.database_path) as connection:
+        brief = generate_brief(connection, task_id)
+    if brief is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return ContentBrief(**brief)
