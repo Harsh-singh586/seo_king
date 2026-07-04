@@ -363,6 +363,16 @@ type ContentBrief = {
   source_effort: string;
 };
 
+type GeneratedArticle = {
+  id: number;
+  task_id: number;
+  project_id: number;
+  topic: string;
+  article_markdown: string;
+  model: string;
+  created_at: string;
+};
+
 type OpportunityTask = {
   id: number;
   project_id: number;
@@ -588,6 +598,21 @@ async function fetchTaskBrief(taskId: number) {
   return (await response.json()) as ContentBrief;
 }
 
+async function fetchTaskArticle(taskId: number) {
+  const response = await fetch(`/api/tasks/${taskId}/article`);
+  if (!response.ok) throw new Error("Could not load generated article");
+  return (await response.json()) as GeneratedArticle | null;
+}
+
+async function generateTaskArticle(taskId: number) {
+  const response = await fetch(`/api/tasks/${taskId}/generate-article`, { method: "POST" });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.detail ?? "Could not generate article");
+  }
+  return (await response.json()) as GeneratedArticle;
+}
+
 async function updateTaskStatus(taskId: number, status: string) {
   const response = await fetch(`/api/tasks/${taskId}/status`, {
     method: "PATCH",
@@ -626,6 +651,9 @@ function App() {
   const [activeBriefTaskId, setActiveBriefTaskId] = useState<Record<number, number | null>>({});
   const [briefs, setBriefs] = useState<Record<number, ContentBrief>>({});
   const [briefLoading, setBriefLoading] = useState<number | null>(null);
+  const [articles, setArticles] = useState<Record<number, GeneratedArticle>>({});
+  const [articleLoading, setArticleLoading] = useState<number | null>(null);
+  const [articleError, setArticleError] = useState<Record<number, string>>({});
   const [graphs, setGraphs] = useState<Record<number, ProjectGraph | null>>({});
   const [selectedGraphNodeId, setSelectedGraphNodeId] = useState<Record<number, string | null>>({});
   const [graphTypeFilters, setGraphTypeFilters] = useState<Record<number, Record<string, boolean>>>({});
@@ -930,10 +958,34 @@ function App() {
       const brief = await fetchTaskBrief(taskId);
       setBriefs((current) => ({ ...current, [taskId]: brief }));
       setActiveBriefTaskId((current) => ({ ...current, [projectId]: taskId }));
+      const existingArticle = await fetchTaskArticle(taskId);
+      if (existingArticle) {
+        setArticles((current) => ({ ...current, [taskId]: existingArticle }));
+      }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not generate content brief");
     } finally {
       setBriefLoading(null);
+    }
+  }
+
+  async function handleGenerateArticle(taskId: number) {
+    setArticleLoading(taskId);
+    setArticleError((current) => {
+      const next = { ...current };
+      delete next[taskId];
+      return next;
+    });
+    try {
+      const article = await generateTaskArticle(taskId);
+      setArticles((current) => ({ ...current, [taskId]: article }));
+    } catch (caught) {
+      setArticleError((current) => ({
+        ...current,
+        [taskId]: caught instanceof Error ? caught.message : "Could not generate article"
+      }));
+    } finally {
+      setArticleLoading(null);
     }
   }
 
@@ -1599,6 +1651,40 @@ function App() {
                           </ul>
                         </div>
                       ) : null}
+                      <div className="brief-section article-generation">
+                        <strong>Full Article (OpenAI, E-E-A-T guided)</strong>
+                        <button
+                          className="brief-button"
+                          disabled={articleLoading === activeBriefTaskId[project.id]}
+                          onClick={() => handleGenerateArticle(activeBriefTaskId[project.id]!)}
+                          type="button"
+                        >
+                          {articleLoading === activeBriefTaskId[project.id]
+                            ? "Generating..."
+                            : articles[activeBriefTaskId[project.id]!]
+                              ? "Regenerate Article"
+                              : "Generate Full Article"}
+                        </button>
+                        {articleError[activeBriefTaskId[project.id]!] ? (
+                          <p className="article-error">{articleError[activeBriefTaskId[project.id]!]}</p>
+                        ) : null}
+                        {articles[activeBriefTaskId[project.id]!] ? (
+                          <div className="generated-article">
+                            <div className="section-label">
+                              <span>Model: {articles[activeBriefTaskId[project.id]!].model}</span>
+                              <a
+                                className="brief-export"
+                                href={`/api/tasks/${activeBriefTaskId[project.id]}/article.md`}
+                              >
+                                Export Markdown
+                              </a>
+                            </div>
+                            <pre className="article-text">
+                              {articles[activeBriefTaskId[project.id]!].article_markdown}
+                            </pre>
+                          </div>
+                        ) : null}
+                      </div>
                     </div>
                   ) : null}
                     </>

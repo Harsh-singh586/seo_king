@@ -40,6 +40,7 @@ Issue types:
 | SEO-8 | Epic | Content brief studio | P1 | Done |
 | SEO-9 | Epic | Backlink and authority radar | P2 | Backlog |
 | SEO-10 | Epic | Reports, exports, and Obsidian workflow | P2 | In Progress |
+| SEO-11 | Epic | AI article generation (E-E-A-T guided) | P2 | Done |
 
 ## MVP Epics and Stories
 
@@ -236,6 +237,33 @@ Export audits, briefs, plans, and graph notes to local files.
 | SEO-102 | Story | Export audit report as HTML | P2 | Done |
 | SEO-103 | Story | Export content briefs to Obsidian-compatible notes | P2 | Backlog |
 | SEO-104 | Story | Generate project summary report | P2 | Done |
+
+### SEO-11: AI Article Generation (E-E-A-T Guided)
+
+Generate a full, ready-to-publish article from a content brief using an external LLM, with
+E-E-A-T (Experience, Expertise, Authoritativeness, Trust) guidance folded directly into the
+generation prompt rather than built as a separate scoring feature. This is a deliberate
+departure from this app's local-only, no-paid-API philosophy used everywhere else - added at
+the user's explicit request after weighing the tradeoff (see decision log, 2026-07-04).
+
+| Key | Type | Summary | Priority | Status |
+| --- | --- | --- | --- | --- |
+| SEO-111 | Story | Generate full article text from a brief via OpenAI, E-E-A-T guided | P2 | Done |
+| SEO-112 | Task | Export generated article as Markdown | P2 | Done |
+
+Acceptance criteria:
+
+- Article generation reuses the existing content brief (topic, outline, questions, entities,
+  answer blocks, internal links) rather than re-deriving anything.
+- The generation prompt explicitly instructs the model to demonstrate genuine business-specific
+  Experience, Expertise, Authoritativeness, and Trustworthiness, and to avoid fabricating
+  statistics, credentials, or testimonials not provided in the brief/project data.
+- Generated articles are persisted per task so they can be viewed again without re-calling the
+  API, and regenerated on demand.
+- Article can be exported as Markdown.
+- Requires `OPENAI_API_KEY` in `.env` (unprefixed, shared with other local tooling) - the
+  feature fails clearly with a 502 if the key is missing or the API call fails, rather than
+  silently returning empty content.
 
 ## Initial Sprint 1
 

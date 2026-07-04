@@ -383,3 +383,13 @@ class ContentBrief(BaseModel):
     source_title: str
     source_impact: str
     source_effort: str
+
+
+class GeneratedArticle(BaseModel):
+    id: int
+    task_id: int
+    project_id: int
+    topic: str
+    article_markdown: str
+    model: str
+    created_at: str

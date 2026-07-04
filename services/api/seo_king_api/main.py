@@ -7,6 +7,7 @@ from .answer_analysis import analyze_answer_readiness, save_answer_readiness
 from .audit import analyze_audit_findings, save_audit_findings
 from .config import get_settings
 from .content_analysis import analyze_page_content, save_page_content_analysis
+from .article_generation import ArticleGenerationError, generate_and_save_article, get_generated_article
 from .content_brief import generate_brief, render_brief_markdown
 from .crawler import run_crawl
 from .database import connect, initialize_database, join_lines, row_to_dict, split_lines
@@ -22,6 +23,7 @@ from .models import (
     ContentBrief,
     CrawlRunCreate,
     ExecutionPlan,
+    GeneratedArticle,
     Opportunity,
     OpportunityTask,
     PageAnswerAnalysis,
@@ -759,4 +761,42 @@ def get_task_brief_markdown(task_id: int) -> Response:
         content=markdown,
         media_type="text/markdown",
         headers={"Content-Disposition": f'attachment; filename="brief-task-{task_id}.md"'},
+    )
+
+
+@app.post("/tasks/{task_id}/generate-article", response_model=GeneratedArticle, status_code=201)
+def post_generate_article(task_id: int) -> GeneratedArticle:
+    with connect(settings.database_path) as connection:
+        task = connection.execute("SELECT id FROM opportunity_tasks WHERE id = ?", (task_id,)).fetchone()
+        if task is None:
+            raise HTTPException(status_code=404, detail="Task not found")
+        try:
+            article = generate_and_save_article(connection, task_id, settings)
+        except ArticleGenerationError as exc:
+            raise HTTPException(status_code=502, detail=str(exc))
+    if article is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return GeneratedArticle(**article)
+
+
+@app.get("/tasks/{task_id}/article", response_model=GeneratedArticle | None)
+def get_task_article(task_id: int) -> GeneratedArticle | None:
+    with connect(settings.database_path) as connection:
+        task = connection.execute("SELECT id FROM opportunity_tasks WHERE id = ?", (task_id,)).fetchone()
+        if task is None:
+            raise HTTPException(status_code=404, detail="Task not found")
+        article = get_generated_article(connection, task_id)
+    return GeneratedArticle(**article) if article else None
+
+
+@app.get("/tasks/{task_id}/article.md")
+def get_task_article_markdown(task_id: int) -> Response:
+    with connect(settings.database_path) as connection:
+        article = get_generated_article(connection, task_id)
+    if article is None:
+        raise HTTPException(status_code=404, detail="No generated article for this task")
+    return Response(
+        content=article["article_markdown"],
+        media_type="text/markdown",
+        headers={"Content-Disposition": f'attachment; filename="article-task-{task_id}.md"'},
     )

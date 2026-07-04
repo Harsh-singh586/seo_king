@@ -1461,6 +1461,37 @@ h2 {
   margin: 0;
 }
 
+.article-generation {
+  border-top: 1px dashed #dfe7e9;
+  padding-top: 10px;
+}
+
+.article-error {
+  color: #c4511f;
+  font-size: 13px;
+  margin: 4px 0 0;
+}
+
+.generated-article {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.article-text {
+  background: #f7f9fa;
+  border: 1px solid #dfe7e9;
+  border-radius: 8px;
+  color: #172026;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  max-height: 480px;
+  overflow-y: auto;
+  padding: 12px;
+  white-space: pre-wrap;
+}
+
 .page-row {
   display: grid;
   grid-template-columns: 42px 1fr;
