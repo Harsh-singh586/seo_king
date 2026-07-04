@@ -295,6 +295,17 @@ def connect(database_path: Path) -> sqlite3.Connection:
 MIGRATIONS: tuple[tuple[str, str, str], ...] = (
     ("crawl_pages", "js_mount_point", "TEXT NOT NULL DEFAULT ''"),
     ("crawl_pages", "script_tag_count", "INTEGER NOT NULL DEFAULT 0"),
+    # Real, verifiable facts to ground article generation instead of letting
+    # the model invent pricing/timeline specifics. Author fields are appended
+    # to generated articles as a fixed byline, not LLM-generated, to avoid
+    # fabricating credentials.
+    ("projects", "verified_facts", "TEXT NOT NULL DEFAULT ''"),
+    ("projects", "author_name", "TEXT NOT NULL DEFAULT ''"),
+    ("projects", "author_bio", "TEXT NOT NULL DEFAULT ''"),
+    ("generated_articles", "meta_title", "TEXT NOT NULL DEFAULT ''"),
+    ("generated_articles", "meta_description", "TEXT NOT NULL DEFAULT ''"),
+    ("generated_articles", "schema_markup", "TEXT NOT NULL DEFAULT ''"),
+    ("generated_articles", "status", "TEXT NOT NULL DEFAULT 'draft'"),
 )
 
 

@@ -10,6 +10,13 @@ class ProjectCreate(BaseModel):
     target_locations: list[str] = Field(default_factory=list)
     services: list[str] = Field(default_factory=list)
     competitors: list[str] = Field(default_factory=list)
+    # Real, verifiable facts (pricing, years in business, certifications) fed
+    # into article generation as ground truth instead of letting the model
+    # invent specifics. Author fields are appended as a fixed byline, not
+    # generated, for a genuine E-E-A-T authorship signal.
+    verified_facts: str = ""
+    author_name: str = ""
+    author_bio: str = ""
 
     @field_validator("domain")
     @classmethod
@@ -392,7 +399,15 @@ class GeneratedArticle(BaseModel):
     topic: str
     article_markdown: str
     model: str
+    meta_title: str
+    meta_description: str
+    schema_markup: str
+    status: str
     created_at: str
+
+
+class ArticleStatusUpdate(BaseModel):
+    status: str
 
 
 class TitleSuggestionRequest(BaseModel):

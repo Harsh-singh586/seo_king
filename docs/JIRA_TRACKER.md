@@ -251,6 +251,9 @@ the user's explicit request after weighing the tradeoff (see decision log, 2026-
 | --- | --- | --- | --- | --- |
 | SEO-111 | Story | Generate full article text from a brief via OpenAI, E-E-A-T guided | P2 | Done |
 | SEO-112 | Task | Export generated article as Markdown | P2 | Done |
+| SEO-113 | Story | Verified business facts grounding + auto meta title/description | P2 | Done |
+| SEO-114 | Story | Auto-generate FAQPage/Service JSON-LD schema from the real generated article | P2 | Done |
+| SEO-115 | Story | Draft/reviewed/published status workflow + author byline for E-E-A-T | P2 | Done |
 
 Acceptance criteria:
 
@@ -259,9 +262,21 @@ Acceptance criteria:
 - The generation prompt explicitly instructs the model to demonstrate genuine business-specific
   Experience, Expertise, Authoritativeness, and Trustworthiness, and to avoid fabricating
   statistics, credentials, or testimonials not provided in the brief/project data.
+- A per-project "Verified facts" field (real pricing, years in business, certifications) is the
+  only source of truth the model may use for specific numbers/credentials - editable both at
+  project creation and afterward via a project update endpoint.
+- Every generated article also produces a meta title (50-60 chars) and meta description
+  (140-160 chars).
+- FAQPage/Service JSON-LD schema is generated from the real article content (parsed question-style
+  headings and their actual answer text), not a separate unverified LLM call - so schema never says
+  something the visible article doesn't.
+- Generated articles default to `draft` status and require an explicit status change
+  (draft/reviewed/published) rather than being implied publish-ready on generation.
+- An optional author name/bio is appended to the article as a fixed byline (not LLM-generated),
+  giving a real, non-fabricated E-E-A-T authorship signal.
 - Generated articles are persisted per task so they can be viewed again without re-calling the
   API, and regenerated on demand.
-- Article can be exported as Markdown.
+- Article can be exported as Markdown (including schema markup as a paste-ready block).
 - Requires `OPENAI_API_KEY` in `.env` (unprefixed, shared with other local tooling) - the
   feature fails clearly with a 502 if the key is missing or the API call fails, rather than
   silently returning empty content.

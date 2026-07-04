@@ -13,6 +13,7 @@ from .article_generation import (
     generate_and_save_article,
     generate_title_suggestions,
     get_generated_article,
+    update_article_status,
 )
 from .content_brief import generate_brief, render_brief_markdown
 from .crawler import run_crawl
@@ -22,6 +23,7 @@ from .evidence_analysis import analyze_evidence, save_evidence_analysis
 from .faq_analysis import analyze_faq_coverage, save_faq_coverage
 from .models import (
     AiCrawlerAccess,
+    ArticleStatusUpdate,
     AuditFinding,
     AuditSummary,
     CrawlPage,
@@ -310,9 +312,12 @@ def create_project(payload: ProjectCreate) -> Project:
               business_description,
               target_locations,
               services,
-              competitors
+              competitors,
+              verified_facts,
+              author_name,
+              author_bio
             )
-            VALUES (?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 payload.name,
@@ -321,6 +326,9 @@ def create_project(payload: ProjectCreate) -> Project:
                 join_lines(payload.target_locations),
                 join_lines(payload.services),
                 join_lines(payload.competitors),
+                payload.verified_facts,
+                payload.author_name,
+                payload.author_bio,
             ),
         )
         connection.commit()
@@ -328,6 +336,38 @@ def create_project(payload: ProjectCreate) -> Project:
 
     if row is None:
         raise HTTPException(status_code=500, detail="Project was not saved")
+    return serialize_project(row)
+
+
+@app.patch("/projects/{project_id}", response_model=Project)
+def update_project(project_id: int, payload: ProjectCreate) -> Project:
+    with connect(settings.database_path) as connection:
+        existing = connection.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if existing is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+        connection.execute(
+            """
+            UPDATE projects
+            SET name = ?, domain = ?, business_description = ?, target_locations = ?,
+                services = ?, competitors = ?, verified_facts = ?, author_name = ?, author_bio = ?,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+            """,
+            (
+                payload.name,
+                payload.domain,
+                payload.business_description,
+                join_lines(payload.target_locations),
+                join_lines(payload.services),
+                join_lines(payload.competitors),
+                payload.verified_facts,
+                payload.author_name,
+                payload.author_bio,
+                project_id,
+            ),
+        )
+        connection.commit()
+        row = connection.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
     return serialize_project(row)
 
 
@@ -900,8 +940,24 @@ def get_task_article_markdown(task_id: int) -> Response:
         article = get_generated_article(connection, task_id)
     if article is None:
         raise HTTPException(status_code=404, detail="No generated article for this task")
+    content = article["article_markdown"]
+    if article["schema_markup"]:
+        content += f"\n\n<!-- Schema markup - paste into the page <head> -->\n\n{article['schema_markup']}\n"
     return Response(
-        content=article["article_markdown"],
+        content=content,
         media_type="text/markdown",
         headers={"Content-Disposition": f'attachment; filename="article-task-{task_id}.md"'},
     )
+
+
+@app.patch("/articles/{article_id}/status", response_model=GeneratedArticle)
+def patch_article_status(article_id: int, payload: ArticleStatusUpdate) -> GeneratedArticle:
+    with connect(settings.database_path) as connection:
+        existing = connection.execute("SELECT id FROM generated_articles WHERE id = ?", (article_id,)).fetchone()
+        if existing is None:
+            raise HTTPException(status_code=404, detail="Article not found")
+        try:
+            row = update_article_status(connection, article_id, payload.status)
+        except ArticleGenerationError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+    return GeneratedArticle(**dict(row))

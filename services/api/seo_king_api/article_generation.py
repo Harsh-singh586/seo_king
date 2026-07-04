@@ -3,6 +3,7 @@ import re
 import httpx
 
 from .content_brief import generate_brief
+from .schema_markup import build_schema_markup
 
 OPENAI_CHAT_COMPLETIONS_URL = "https://api.openai.com/v1/chat/completions"
 
@@ -14,15 +15,25 @@ TITLE_SYSTEM_PROMPT = (
     "with no extra commentary."
 )
 
+META_SYSTEM_PROMPT = (
+    "You write SEO meta tags for a web page. Return exactly two lines, no extra commentary:\n"
+    "TITLE: <a meta title, 50-60 characters, includes the core topic/keyword naturally>\n"
+    "DESCRIPTION: <a meta description, 140-160 characters, summarizes the page and includes a reason to click>"
+)
+
 SYSTEM_PROMPT = (
     "You are an expert content writer producing SEO, AEO (answer engine optimization), and GEO "
     "(generative engine optimization) ready articles for a real local business. Follow Google's "
     "E-E-A-T principles throughout: demonstrate genuine first-hand Experience specific to this "
     "business rather than generic industry filler, clear subject-matter Expertise, Authoritativeness "
-    "through specific and concrete detail, and Trustworthiness through transparency and accuracy - "
-    "never invent statistics, certifications, awards, or customer stories that were not provided. "
-    "Open with a direct 2-3 sentence answer to the primary question before elaborating. Write in "
-    "Markdown with proper heading structure matching the outline provided."
+    "through specific and concrete detail, and Trustworthiness through transparency and accuracy. "
+    "A 'Verified facts' section may be provided below with real, checkable details (pricing, years "
+    "in business, certifications) - use ONLY those specific numbers/credentials if you state any. "
+    "Never invent a statistic, price, timeline, certification, award, or customer story that isn't "
+    "in Verified facts or the business description - if a concrete detail isn't available there, "
+    "write about that point qualitatively instead of making up a specific number. Open with a direct "
+    "2-3 sentence answer to the primary question before elaborating. Write in Markdown with proper "
+    "heading structure matching the outline provided."
 )
 
 
@@ -34,11 +45,23 @@ def build_user_prompt(brief: dict, project) -> str:
     lines = [
         f"Business name: {project['name']}",
         f"Business description: {project['business_description'] or 'Not provided.'}",
-        f"Topic: {brief['topic']}",
-        f"Page purpose / intent: {brief['page_purpose']} / {brief['search_intent']}",
-        "",
-        "Outline to follow (as headings, in this order):",
     ]
+    verified_facts = project["verified_facts"] if "verified_facts" in project.keys() else ""
+    if verified_facts:
+        lines.append(f"Verified facts (the only source of truth for specific numbers/credentials):\n{verified_facts}")
+    else:
+        lines.append(
+            "Verified facts: none provided - do not state any specific price, timeline, or credential; "
+            "write about pricing/timelines qualitatively instead."
+        )
+    lines.extend(
+        [
+            f"Topic: {brief['topic']}",
+            f"Page purpose / intent: {brief['page_purpose']} / {brief['search_intent']}",
+            "",
+            "Outline to follow (as headings, in this order):",
+        ]
+    )
     lines.extend(f"- {heading}" for heading in brief["outline"])
     lines.extend(["", "Questions the article must directly answer:"])
     lines.extend(f"- {question}" for question in brief["questions_to_answer"])
@@ -59,6 +82,17 @@ def build_user_prompt(brief: dict, project) -> str:
         "and still specific to this business rather than fabricating one."
     )
     return "\n".join(lines)
+
+
+def build_byline(project) -> str:
+    author_name = project["author_name"] if "author_name" in project.keys() else ""
+    author_bio = project["author_bio"] if "author_bio" in project.keys() else ""
+    if not author_name:
+        return ""
+    byline = f"\n\n---\n\n**Written by {author_name}**"
+    if author_bio:
+        byline += f" — {author_bio}"
+    return byline
 
 
 def call_openai_chat(messages: list[dict], settings, temperature: float = 0.7) -> str:
@@ -116,12 +150,46 @@ def generate_title_suggestions(topic: str, project, settings, count: int = 8) ->
     return titles[:count]
 
 
+def generate_meta_tags(brief: dict, project, settings) -> tuple[str, str]:
+    prompt = (
+        f"Business name: {project['name']}\n"
+        f"Topic: {brief['topic']}\n"
+        f"Page purpose / intent: {brief['page_purpose']} / {brief['search_intent']}\n"
+        f"Outline: {'; '.join(brief['outline'])}"
+    )
+    content = call_openai_chat(
+        [
+            {"role": "system", "content": META_SYSTEM_PROMPT},
+            {"role": "user", "content": prompt},
+        ],
+        settings,
+        temperature=0.5,
+    )
+    meta_title = ""
+    meta_description = ""
+    for line in content.splitlines():
+        stripped = line.strip()
+        if stripped.upper().startswith("TITLE:"):
+            meta_title = stripped.split(":", 1)[1].strip()
+        elif stripped.upper().startswith("DESCRIPTION:"):
+            meta_description = stripped.split(":", 1)[1].strip()
+    return meta_title, meta_description
+
+
 def get_generated_article(connection, task_id: int) -> dict | None:
     row = connection.execute(
         "SELECT * FROM generated_articles WHERE task_id = ? ORDER BY id DESC LIMIT 1",
         (task_id,),
     ).fetchone()
     return dict(row) if row is not None else None
+
+
+def update_article_status(connection, article_id: int, status: str):
+    if status not in ("draft", "reviewed", "published"):
+        raise ArticleGenerationError(f"Invalid status: {status}")
+    connection.execute("UPDATE generated_articles SET status = ? WHERE id = ?", (status, article_id))
+    connection.commit()
+    return connection.execute("SELECT * FROM generated_articles WHERE id = ?", (article_id,)).fetchone()
 
 
 def generate_and_save_article(connection, task_id: int, settings) -> dict | None:
@@ -131,15 +199,33 @@ def generate_and_save_article(connection, task_id: int, settings) -> dict | None
     task = connection.execute("SELECT * FROM opportunity_tasks WHERE id = ?", (task_id,)).fetchone()
     project = connection.execute("SELECT * FROM projects WHERE id = ?", (task["project_id"],)).fetchone()
 
-    article_markdown = generate_article_text(brief, project, settings)
+    generated_text = generate_article_text(brief, project, settings)
+    meta_title, meta_description = generate_meta_tags(brief, project, settings)
+    # Schema is built from the raw generated text only - the appended byline
+    # has no heading of its own, so parsing it after appending would bleed
+    # the byline into the last FAQ answer's schema text.
+    schema_markup = build_schema_markup(generated_text, brief, project)
+    article_markdown = generated_text + build_byline(project)
 
     connection.execute("DELETE FROM generated_articles WHERE task_id = ?", (task_id,))
     connection.execute(
         """
-        INSERT INTO generated_articles (task_id, project_id, topic, article_markdown, model)
-        VALUES (?, ?, ?, ?, ?)
+        INSERT INTO generated_articles (
+          task_id, project_id, topic, article_markdown, model,
+          meta_title, meta_description, schema_markup, status
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft')
         """,
-        (task_id, project["id"], brief["topic"], article_markdown, settings.openai_model),
+        (
+            task_id,
+            project["id"],
+            brief["topic"],
+            article_markdown,
+            settings.openai_model,
+            meta_title,
+            meta_description,
+            schema_markup,
+        ),
     )
     connection.commit()
     return get_generated_article(connection, task_id)

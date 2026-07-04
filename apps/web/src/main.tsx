@@ -22,6 +22,9 @@ type Project = {
   target_locations: string[];
   services: string[];
   competitors: string[];
+  verified_facts: string;
+  author_name: string;
+  author_bio: string;
   created_at: string;
   updated_at: string;
 };
@@ -33,6 +36,9 @@ type ProjectForm = {
   target_locations: string;
   services: string;
   competitors: string;
+  verified_facts: string;
+  author_name: string;
+  author_bio: string;
 };
 
 type CrawlRun = {
@@ -370,7 +376,18 @@ type GeneratedArticle = {
   topic: string;
   article_markdown: string;
   model: string;
+  meta_title: string;
+  meta_description: string;
+  schema_markup: string;
+  status: string;
   created_at: string;
+};
+
+const ARTICLE_STATUSES = ["draft", "reviewed", "published"] as const;
+const ARTICLE_STATUS_LABELS: Record<string, string> = {
+  draft: "Draft",
+  reviewed: "Reviewed",
+  published: "Published"
 };
 
 type GscStatus = {
@@ -492,7 +509,10 @@ const emptyForm: ProjectForm = {
   business_description: "",
   target_locations: "",
   services: "",
-  competitors: ""
+  competitors: "",
+  verified_facts: "",
+  author_name: "",
+  author_bio: ""
 };
 
 const defaultCrawlForm: CrawlForm = {
@@ -630,6 +650,19 @@ async function generateTaskArticle(taskId: number) {
   return (await response.json()) as GeneratedArticle;
 }
 
+async function updateArticleStatus(articleId: number, status: string) {
+  const response = await fetch(`/api/articles/${articleId}/status`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status })
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.detail ?? "Could not update article status");
+  }
+  return (await response.json()) as GeneratedArticle;
+}
+
 async function fetchGscStatus(projectId: number) {
   const response = await fetch(`/api/projects/${projectId}/gsc/status`);
   if (!response.ok) throw new Error("Could not load Search Console status");
@@ -723,6 +756,13 @@ function App() {
   const [gscKeywords, setGscKeywords] = useState<Record<number, GscStrikingDistanceKeyword[]>>({});
   const [gscSyncing, setGscSyncing] = useState<number | null>(null);
   const [gscMessage, setGscMessage] = useState<string | null>(null);
+  const [editingFactsProjectId, setEditingFactsProjectId] = useState<number | null>(null);
+  const [factsForm, setFactsForm] = useState<{ verified_facts: string; author_name: string; author_bio: string }>({
+    verified_facts: "",
+    author_name: "",
+    author_bio: ""
+  });
+  const [savingFacts, setSavingFacts] = useState(false);
   const [titleSuggestions, setTitleSuggestions] = useState<Record<string, string[]>>({});
   const [titleLoading, setTitleLoading] = useState<string | null>(null);
   const [graphs, setGraphs] = useState<Record<number, ProjectGraph | null>>({});
@@ -966,7 +1006,10 @@ function App() {
           business_description: form.business_description.trim(),
           target_locations: splitTextarea(form.target_locations),
           services: splitTextarea(form.services),
-          competitors: splitTextarea(form.competitors)
+          competitors: splitTextarea(form.competitors),
+          verified_facts: form.verified_facts.trim(),
+          author_name: form.author_name.trim(),
+          author_bio: form.author_bio.trim()
         })
       });
 
@@ -980,6 +1023,45 @@ function App() {
       setError(caught instanceof Error ? caught.message : "Could not save project");
     } finally {
       setSaving(false);
+    }
+  }
+
+  function handleStartEditFacts(project: Project) {
+    setEditingFactsProjectId(project.id);
+    setFactsForm({
+      verified_facts: project.verified_facts,
+      author_name: project.author_name,
+      author_bio: project.author_bio
+    });
+  }
+
+  async function handleSaveFacts(project: Project) {
+    setSavingFacts(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/projects/${project.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: project.name,
+          domain: project.domain,
+          business_description: project.business_description,
+          target_locations: project.target_locations,
+          services: project.services,
+          competitors: project.competitors,
+          verified_facts: factsForm.verified_facts.trim(),
+          author_name: factsForm.author_name.trim(),
+          author_bio: factsForm.author_bio.trim()
+        })
+      });
+      if (!response.ok) throw new Error("Could not save business facts");
+      const updated = (await response.json()) as Project;
+      setProjects((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+      setEditingFactsProjectId(null);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not save business facts");
+    } finally {
+      setSavingFacts(false);
     }
   }
 
@@ -1084,6 +1166,15 @@ function App() {
       }));
     } finally {
       setArticleLoading(null);
+    }
+  }
+
+  async function handleUpdateArticleStatus(taskId: number, articleId: number, status: string) {
+    try {
+      const updated = await updateArticleStatus(articleId, status);
+      setArticles((current) => ({ ...current, [taskId]: updated }));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not update article status");
     }
   }
 
@@ -1258,6 +1349,37 @@ function App() {
                   rows={3}
                 />
               </label>
+              <label>
+                <span>Verified Facts (real pricing, years in business, certifications)</span>
+                <textarea
+                  value={form.verified_facts}
+                  onChange={(event) => setForm({ ...form, verified_facts: event.target.value })}
+                  placeholder={"Roof repair starts at $250.\nIn business since 2012.\nLicensed and insured."}
+                  rows={4}
+                />
+                <small className="field-hint">
+                  Used as ground truth for AI-generated articles so they never invent pricing or
+                  credentials - leave blank and generated content will avoid stating any specifics.
+                </small>
+              </label>
+              <div className="form-grid">
+                <label>
+                  <span>Author Name (optional)</span>
+                  <input
+                    value={form.author_name}
+                    onChange={(event) => setForm({ ...form, author_name: event.target.value })}
+                    placeholder="Jamie Rivera"
+                  />
+                </label>
+                <label>
+                  <span>Author Bio (optional)</span>
+                  <input
+                    value={form.author_bio}
+                    onChange={(event) => setForm({ ...form, author_bio: event.target.value })}
+                    placeholder="Owner, 15 years in residential roofing."
+                  />
+                </label>
+              </div>
               {error ? <p className="form-error">{error}</p> : null}
               <button className="primary-action form-submit" disabled={saving} type="submit">
                 <Globe2 size={18} aria-hidden="true" />
@@ -1301,6 +1423,65 @@ function App() {
                       <dd>{project.competitors.length || "None"}</dd>
                     </div>
                   </dl>
+                  {editingFactsProjectId === project.id ? (
+                    <div className="facts-editor">
+                      <label>
+                        <span>Verified Facts (real pricing, years in business, certifications)</span>
+                        <textarea
+                          value={factsForm.verified_facts}
+                          onChange={(event) =>
+                            setFactsForm((current) => ({ ...current, verified_facts: event.target.value }))
+                          }
+                          rows={4}
+                        />
+                      </label>
+                      <div className="form-grid">
+                        <label>
+                          <span>Author Name</span>
+                          <input
+                            value={factsForm.author_name}
+                            onChange={(event) =>
+                              setFactsForm((current) => ({ ...current, author_name: event.target.value }))
+                            }
+                          />
+                        </label>
+                        <label>
+                          <span>Author Bio</span>
+                          <input
+                            value={factsForm.author_bio}
+                            onChange={(event) =>
+                              setFactsForm((current) => ({ ...current, author_bio: event.target.value }))
+                            }
+                          />
+                        </label>
+                      </div>
+                      <div className="facts-editor-actions">
+                        <button
+                          className="brief-button"
+                          disabled={savingFacts}
+                          onClick={() => handleSaveFacts(project)}
+                          type="button"
+                        >
+                          {savingFacts ? "Saving..." : "Save Facts"}
+                        </button>
+                        <button
+                          className="brief-close"
+                          onClick={() => setEditingFactsProjectId(null)}
+                          type="button"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      className="brief-close facts-edit-toggle"
+                      onClick={() => handleStartEditFacts(project)}
+                      type="button"
+                    >
+                      {project.verified_facts ? "Edit Business Facts" : "Add Business Facts"}
+                    </button>
+                  )}
                   <div className="crawl-controls" aria-label={`Crawl controls for ${project.name}`}>
                     <label>
                       <span>Max pages</span>
@@ -1915,16 +2096,57 @@ function App() {
                           <div className="generated-article">
                             <div className="section-label">
                               <span>Model: {articles[activeBriefTaskId[project.id]!].model}</span>
-                              <a
-                                className="brief-export"
-                                href={`/api/tasks/${activeBriefTaskId[project.id]}/article.md`}
-                              >
-                                Export Markdown
-                              </a>
+                              <span className="brief-actions">
+                                <select
+                                  value={articles[activeBriefTaskId[project.id]!].status}
+                                  onChange={(event) =>
+                                    handleUpdateArticleStatus(
+                                      activeBriefTaskId[project.id]!,
+                                      articles[activeBriefTaskId[project.id]!].id,
+                                      event.target.value
+                                    )
+                                  }
+                                >
+                                  {ARTICLE_STATUSES.map((status) => (
+                                    <option key={status} value={status}>
+                                      {ARTICLE_STATUS_LABELS[status]}
+                                    </option>
+                                  ))}
+                                </select>
+                                <a
+                                  className="brief-export"
+                                  href={`/api/tasks/${activeBriefTaskId[project.id]}/article.md`}
+                                >
+                                  Export Markdown
+                                </a>
+                              </span>
                             </div>
+                            {articles[activeBriefTaskId[project.id]!].meta_title ? (
+                              <div className="meta-tags">
+                                <p>
+                                  <strong>Meta title:</strong> {articles[activeBriefTaskId[project.id]!].meta_title}{" "}
+                                  <small>({articles[activeBriefTaskId[project.id]!].meta_title.length} chars)</small>
+                                </p>
+                                <p>
+                                  <strong>Meta description:</strong>{" "}
+                                  {articles[activeBriefTaskId[project.id]!].meta_description}{" "}
+                                  <small>
+                                    ({articles[activeBriefTaskId[project.id]!].meta_description.length} chars)
+                                  </small>
+                                </p>
+                              </div>
+                            ) : null}
                             <pre className="article-text">
                               {articles[activeBriefTaskId[project.id]!].article_markdown}
                             </pre>
+                            {articles[activeBriefTaskId[project.id]!].schema_markup ? (
+                              <details className="schema-markup">
+                                <summary>Schema markup (paste into page &lt;head&gt;)</summary>
+                                <pre className="article-text">
+                                  {articles[activeBriefTaskId[project.id]!].schema_markup}
+                                </pre>
+                              </details>
+                            ) : null}
                           </div>
                         ) : null}
                       </div>
