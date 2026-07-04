@@ -32,6 +32,7 @@ from .models import (
     Project,
     ProjectCreate,
     ProjectGraph,
+    ProjectReport,
     SearchBotAccess,
     TaskStatusUpdate,
     TopicResearch,
@@ -39,6 +40,7 @@ from .models import (
 from .execution_plan import analyze_execution_plan_for_project, analyze_execution_plan_for_run
 from .opportunities import analyze_opportunities_for_project, analyze_opportunities_for_run
 from .project_graph import build_project_graph
+from .project_report import build_project_report, render_report_markdown
 from .tasks import list_tasks_for_project, sync_opportunity_tasks_for_run, update_task_status
 from .robots_analysis import analyze_search_bot_access, build_search_bot_findings, save_search_bot_access
 from .scoring import summarize_audit
@@ -711,6 +713,29 @@ def get_project_graph_export(project_id: int) -> Response:
         content=ProjectGraph(**graph).model_dump_json(indent=2),
         media_type="application/json",
         headers={"Content-Disposition": f'attachment; filename="project-{project_id}-graph.json"'},
+    )
+
+
+@app.get("/projects/{project_id}/report", response_model=ProjectReport)
+def get_project_report(project_id: int) -> ProjectReport:
+    with connect(settings.database_path) as connection:
+        report = build_project_report(connection, project_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+    return ProjectReport(**report)
+
+
+@app.get("/projects/{project_id}/report.md")
+def get_project_report_markdown(project_id: int) -> Response:
+    with connect(settings.database_path) as connection:
+        report = build_project_report(connection, project_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+    markdown = render_report_markdown(report)
+    return Response(
+        content=markdown,
+        media_type="text/markdown",
+        headers={"Content-Disposition": f'attachment; filename="project-{project_id}-report.md"'},
     )
 
 

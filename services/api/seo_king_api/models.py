@@ -311,6 +311,32 @@ class TaskStatusUpdate(BaseModel):
     status: str
 
 
+class TaskStatusCounts(BaseModel):
+    backlog: int
+    in_progress: int
+    done: int
+
+
+class ExecutionWeekSummary(BaseModel):
+    week: int
+    start_day: int
+    end_day: int
+    task_count: int
+
+
+class ProjectReport(BaseModel):
+    project_id: int
+    project_name: str
+    domain: str
+    crawl_run_id: int | None
+    has_crawl_data: bool
+    audit_summary: AuditSummary | None
+    topic_research: TopicResearch | None
+    top_opportunities: list[Opportunity]
+    task_status_counts: TaskStatusCounts
+    execution_plan_weeks: list[ExecutionWeekSummary]
+
+
 class GraphNode(BaseModel):
     id: str
     type: str

@@ -1374,6 +1374,50 @@ h2 {
   line-height: 1.35;
 }
 
+.project-report {
+  border-top: 1px solid #dfe7e9;
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+}
+
+.report-line {
+  color: #4d5f65;
+  font-size: 13px;
+  margin: 0;
+}
+
+.report-section {
+  display: grid;
+  gap: 4px;
+}
+
+.report-section > strong {
+  color: #3a5056;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+.report-section p {
+  color: #4d5f65;
+  font-size: 13px;
+  margin: 0;
+}
+
+.report-section ul {
+  display: grid;
+  gap: 3px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.report-section li {
+  color: #4d5f65;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
 .brief-source {
   color: #5c6f76;
   font-size: 12px;

@@ -387,6 +387,32 @@ const TASK_STATUS_LABELS: Record<string, string> = {
   done: "Done"
 };
 
+type TaskStatusCounts = {
+  backlog: number;
+  in_progress: number;
+  done: number;
+};
+
+type ExecutionWeekSummary = {
+  week: number;
+  start_day: number;
+  end_day: number;
+  task_count: number;
+};
+
+type ProjectReport = {
+  project_id: number;
+  project_name: string;
+  domain: string;
+  crawl_run_id: number | null;
+  has_crawl_data: boolean;
+  audit_summary: AuditSummary | null;
+  topic_research: TopicResearch | null;
+  top_opportunities: Opportunity[];
+  task_status_counts: TaskStatusCounts;
+  execution_plan_weeks: ExecutionWeekSummary[];
+};
+
 type ScheduledOpportunity = Opportunity & { start_day: number };
 
 type ExecutionWeek = {
@@ -423,14 +449,13 @@ const navItems = [
 
 // Audit and Opportunities are already part of the single project dashboard
 // view (findings and opportunities render inside each project card), so
-// they show the same workspace as Dashboard. Graph has its own dedicated
-// view. The rest map to epics that are still Backlog/parked and have no
-// dedicated view built yet.
-const BUILT_SECTIONS = new Set(["Dashboard", "Audit", "Opportunities", "Graph"]);
+// they show the same workspace as Dashboard. Graph and Reports each have
+// their own dedicated view. The rest map to epics that are still
+// Backlog/parked and have no dedicated view built yet.
+const BUILT_SECTIONS = new Set(["Dashboard", "Audit", "Opportunities", "Graph", "Reports"]);
 const UNBUILT_SECTION_NOTES: Record<string, string> = {
   Content: "Content Brief Studio (SEO-8) is built, but has no dedicated page yet - generate briefs from the Task Board on the Opportunities tab.",
   Backlinks: "Backlink and authority radar (SEO-9) is parked - see the SEO-91 spike findings in the decision log.",
-  Reports: "Reports, exports, and Obsidian workflow (SEO-10) is not built yet.",
   Settings: "No settings UI is scoped yet. Local configuration currently lives in the .env file."
 };
 
@@ -545,6 +570,12 @@ async function fetchProjectTasks(projectId: number) {
   return (await response.json()) as OpportunityTask[];
 }
 
+async function fetchProjectReport(projectId: number) {
+  const response = await fetch(`/api/projects/${projectId}/report`);
+  if (!response.ok) throw new Error("Could not load project report");
+  return (await response.json()) as ProjectReport;
+}
+
 async function fetchProjectGraph(projectId: number) {
   const response = await fetch(`/api/projects/${projectId}/graph`);
   if (!response.ok) throw new Error("Could not load graph");
@@ -598,11 +629,13 @@ function App() {
   const [graphs, setGraphs] = useState<Record<number, ProjectGraph | null>>({});
   const [selectedGraphNodeId, setSelectedGraphNodeId] = useState<Record<number, string | null>>({});
   const [graphTypeFilters, setGraphTypeFilters] = useState<Record<number, Record<string, boolean>>>({});
+  const [reports, setReports] = useState<Record<number, ProjectReport | null>>({});
   const [crawlingProjectId, setCrawlingProjectId] = useState<number | null>(null);
   const [activeSection, setActiveSection] = useState<string>("Dashboard");
   const showAudit = activeSection === "Dashboard" || activeSection === "Audit";
   const showOpportunities = activeSection === "Dashboard" || activeSection === "Opportunities";
   const showGraph = activeSection === "Graph";
+  const showReports = activeSection === "Reports";
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -785,6 +818,11 @@ function App() {
       items.map(async (project) => [project.id, await fetchProjectGraph(project.id)] as const)
     );
     setGraphs(Object.fromEntries(graphEntries));
+
+    const reportEntries = await Promise.all(
+      items.map(async (project) => [project.id, await fetchProjectReport(project.id)] as const)
+    );
+    setReports(Object.fromEntries(reportEntries));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -848,6 +886,7 @@ function App() {
       const executionPlanResult = await fetchProjectExecutionPlan(project.id);
       const tasksResult = await fetchProjectTasks(project.id);
       const graphResult = await fetchProjectGraph(project.id);
+      const reportResult = await fetchProjectReport(project.id);
       setCrawlRuns((current) => ({ ...current, [project.id]: [run, ...(current[project.id] ?? [])] }));
       setCrawlPages((current) => ({ ...current, [project.id]: pages }));
       setAuditFindings((current) => ({ ...current, [project.id]: findings }));
@@ -864,6 +903,7 @@ function App() {
       setExecutionPlans((current) => ({ ...current, [project.id]: executionPlanResult }));
       setTasks((current) => ({ ...current, [project.id]: tasksResult }));
       setGraphs((current) => ({ ...current, [project.id]: graphResult }));
+      setReports((current) => ({ ...current, [project.id]: reportResult }));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not start crawl");
     } finally {
@@ -1677,6 +1717,57 @@ function App() {
                     </div>
                   ) : showGraph ? (
                     <p className="empty-state">No graph data yet - add project details or run a crawl.</p>
+                  ) : null}
+                  {showReports && reports[project.id] ? (
+                    <div className="project-report">
+                      <div className="section-label">
+                        <strong>Project Report</strong>
+                        <a className="brief-export" href={`/api/projects/${project.id}/report.md`}>
+                          Export Markdown
+                        </a>
+                      </div>
+                      {reports[project.id]!.has_crawl_data ? (
+                        <>
+                          <p className="report-line">
+                            Crawl run #{reports[project.id]!.crawl_run_id} · Score{" "}
+                            {reports[project.id]!.audit_summary!.overall_score} (Grade{" "}
+                            {reports[project.id]!.audit_summary!.grade})
+                          </p>
+                          <div className="report-section">
+                            <strong>Task Board</strong>
+                            <p>
+                              Backlog {reports[project.id]!.task_status_counts.backlog} · In Progress{" "}
+                              {reports[project.id]!.task_status_counts.in_progress} · Done{" "}
+                              {reports[project.id]!.task_status_counts.done}
+                            </p>
+                          </div>
+                          <div className="report-section">
+                            <strong>Top Opportunities</strong>
+                            <ul>
+                              {reports[project.id]!.top_opportunities.slice(0, 5).map((opportunity, index) => (
+                                <li key={index}>
+                                  {opportunity.title} — {opportunity.impact} impact / {opportunity.effort} effort
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                          <div className="report-section">
+                            <strong>30-Day Plan</strong>
+                            <ul>
+                              {reports[project.id]!.execution_plan_weeks.map((week) => (
+                                <li key={week.week}>
+                                  Week {week.week} (day {week.start_day}-{week.end_day}): {week.task_count} task(s)
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        </>
+                      ) : (
+                        <p className="empty-state">No crawl has been run yet. Run a crawl to generate a full report.</p>
+                      )}
+                    </div>
+                  ) : showReports ? (
+                    <p className="empty-state">No report data yet.</p>
                   ) : null}
                   {showAudit ? (
                     <>

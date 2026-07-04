@@ -39,7 +39,7 @@ Issue types:
 | SEO-7 | Epic | Opportunity planning and task queue | P1 | Done |
 | SEO-8 | Epic | Content brief studio | P1 | Done |
 | SEO-9 | Epic | Backlink and authority radar | P2 | Backlog |
-| SEO-10 | Epic | Reports, exports, and Obsidian workflow | P2 | Backlog |
+| SEO-10 | Epic | Reports, exports, and Obsidian workflow | P2 | In Progress |
 
 ## MVP Epics and Stories
 
@@ -232,10 +232,10 @@ Export audits, briefs, plans, and graph notes to local files.
 
 | Key | Type | Summary | Priority | Status |
 | --- | --- | --- | --- | --- |
-| SEO-101 | Story | Export audit report as Markdown | P2 | Backlog |
+| SEO-101 | Story | Export audit report as Markdown | P2 | Done |
 | SEO-102 | Story | Export audit report as HTML | P2 | Backlog |
 | SEO-103 | Story | Export content briefs to Obsidian-compatible notes | P2 | Backlog |
-| SEO-104 | Story | Generate project summary report | P2 | Backlog |
+| SEO-104 | Story | Generate project summary report | P2 | Done |
 
 ## Initial Sprint 1
 
