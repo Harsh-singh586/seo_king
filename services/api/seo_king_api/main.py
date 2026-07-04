@@ -31,12 +31,14 @@ from .models import (
     PageFaqAnalysis,
     Project,
     ProjectCreate,
+    ProjectGraph,
     SearchBotAccess,
     TaskStatusUpdate,
     TopicResearch,
 )
 from .execution_plan import analyze_execution_plan_for_project, analyze_execution_plan_for_run
 from .opportunities import analyze_opportunities_for_project, analyze_opportunities_for_run
+from .project_graph import build_project_graph
 from .tasks import list_tasks_for_project, sync_opportunity_tasks_for_run, update_task_status
 from .robots_analysis import analyze_search_bot_access, build_search_bot_findings, save_search_bot_access
 from .scoring import summarize_audit
@@ -684,6 +686,32 @@ def get_task_brief(task_id: int) -> ContentBrief:
     if brief is None:
         raise HTTPException(status_code=404, detail="Task not found")
     return ContentBrief(**brief)
+
+
+@app.get("/projects/{project_id}/graph", response_model=ProjectGraph | None)
+def get_project_graph(project_id: int) -> ProjectGraph | None:
+    with connect(settings.database_path) as connection:
+        project = connection.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if project is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+        graph = build_project_graph(connection, project_id)
+    return ProjectGraph(**graph) if graph else None
+
+
+@app.get("/projects/{project_id}/graph.json")
+def get_project_graph_export(project_id: int) -> Response:
+    with connect(settings.database_path) as connection:
+        project = connection.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if project is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+        graph = build_project_graph(connection, project_id)
+    if graph is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+    return Response(
+        content=ProjectGraph(**graph).model_dump_json(indent=2),
+        media_type="application/json",
+        headers={"Content-Disposition": f'attachment; filename="project-{project_id}-graph.json"'},
+    )
 
 
 @app.get("/tasks/{task_id}/brief.md")

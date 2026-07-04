@@ -311,6 +311,27 @@ class TaskStatusUpdate(BaseModel):
     status: str
 
 
+class GraphNode(BaseModel):
+    id: str
+    type: str
+    label: str
+    url: str | None = None
+    status: str | None = None
+    impact: str | None = None
+
+
+class GraphEdge(BaseModel):
+    source: str
+    target: str
+    type: str
+
+
+class ProjectGraph(BaseModel):
+    project_id: int
+    nodes: list[GraphNode]
+    edges: list[GraphEdge]
+
+
 class InternalLinkSuggestion(BaseModel):
     url: str
     reason: str

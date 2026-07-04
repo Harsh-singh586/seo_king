@@ -35,7 +35,7 @@ Issue types:
 | SEO-3 | Epic | Website crawler and page inventory | P0 | Done |
 | SEO-4 | Epic | Technical SEO audit engine | P1 | Done |
 | SEO-5 | Epic | Content quality, AEO, and GEO analysis | P1 | Done |
-| SEO-6 | Epic | SEO knowledge graph and visualization | P1 | Backlog |
+| SEO-6 | Epic | SEO knowledge graph and visualization | P1 | In Progress |
 | SEO-7 | Epic | Opportunity planning and task queue | P1 | Done |
 | SEO-8 | Epic | Content brief studio | P1 | Done |
 | SEO-9 | Epic | Backlink and authority radar | P2 | Backlog |
@@ -155,9 +155,9 @@ Model and visualize pages, keywords, topics, entities, competitors, backlinks, a
 
 | Key | Type | Summary | Priority | Status |
 | --- | --- | --- | --- | --- |
-| SEO-61 | Story | Define graph node and edge schema | P1 | Backlog |
-| SEO-62 | Story | Generate graph from crawled pages | P1 | Backlog |
-| SEO-63 | Story | Add graph visualization UI | P1 | Backlog |
+| SEO-61 | Story | Define graph node and edge schema | P1 | Done |
+| SEO-62 | Story | Generate graph from crawled pages | P1 | Done |
+| SEO-63 | Story | Add graph visualization UI | P1 | Done |
 | SEO-64 | Story | Add filters for pages, topics, entities, and tasks | P2 | Backlog |
 | SEO-65 | Task | Integrate Graphify output where useful | P2 | Backlog |
 

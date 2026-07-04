@@ -1261,6 +1261,105 @@ h2 {
   text-decoration: none;
 }
 
+.project-graph {
+  border-top: 1px solid #dfe7e9;
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+}
+
+.graph-canvas {
+  background: #f7f9fa;
+  border: 1px solid #dfe7e9;
+  border-radius: 10px;
+  height: 480px;
+  width: 100%;
+}
+
+.graph-edge {
+  stroke: #c7d2d6;
+  stroke-width: 1;
+}
+
+.graph-edge[data-type="covers"] {
+  stroke: #2f7d79;
+}
+
+.graph-edge[data-type="targets"] {
+  stroke: #c4511f;
+  stroke-dasharray: 3 3;
+}
+
+.graph-edge[data-type="links_to"] {
+  stroke: #3a5056;
+}
+
+.graph-node-group {
+  cursor: pointer;
+}
+
+.graph-node-group circle {
+  fill: #8a97a0;
+  stroke: #ffffff;
+  stroke-width: 2;
+}
+
+.graph-node-group circle[data-type="project"] {
+  fill: #172026;
+}
+
+.graph-node-group circle[data-type="topic"] {
+  fill: #b98017;
+}
+
+.graph-node-group circle[data-type="page"] {
+  fill: #2f7d79;
+}
+
+.graph-node-group circle[data-type="task"] {
+  fill: #c4511f;
+}
+
+.graph-node-group circle[data-selected="true"] {
+  stroke: #172026;
+  stroke-width: 3;
+}
+
+.graph-node-label {
+  fill: #3a5056;
+  font-size: 9px;
+  text-anchor: middle;
+}
+
+.graph-detail {
+  background: #f7f9fa;
+  border: 1px solid #dfe7e9;
+  border-radius: 8px;
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+}
+
+.graph-detail small {
+  color: #5c6f76;
+  font-size: 12px;
+  text-transform: capitalize;
+}
+
+.graph-detail ul {
+  display: grid;
+  gap: 3px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.graph-detail li {
+  color: #4d5f65;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
 .brief-source {
   color: #5c6f76;
   font-size: 12px;

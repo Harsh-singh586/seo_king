@@ -271,6 +271,53 @@ type Opportunity = {
   source_finding_type: string;
 };
 
+type GraphNode = {
+  id: string;
+  type: string;
+  label: string;
+  url: string | null;
+  status: string | null;
+  impact: string | null;
+};
+
+type GraphEdge = {
+  source: string;
+  target: string;
+  type: string;
+};
+
+type ProjectGraph = {
+  project_id: number;
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+};
+
+const GRAPH_CENTER = 360;
+const GRAPH_RING_RADIUS: Record<string, number> = { project: 0, topic: 170, page: 290, task: 410 };
+
+function computeGraphLayout(graph: ProjectGraph): Record<string, { x: number; y: number }> {
+  const byType: Record<string, GraphNode[]> = {};
+  graph.nodes.forEach((node) => {
+    (byType[node.type] ??= []).push(node);
+  });
+  const positions: Record<string, { x: number; y: number }> = {};
+  Object.entries(byType).forEach(([type, nodesOfType]) => {
+    const radius = GRAPH_RING_RADIUS[type] ?? 300;
+    nodesOfType.forEach((node, index) => {
+      if (radius === 0) {
+        positions[node.id] = { x: GRAPH_CENTER, y: GRAPH_CENTER };
+        return;
+      }
+      const angle = (index / nodesOfType.length) * Math.PI * 2;
+      positions[node.id] = {
+        x: GRAPH_CENTER + radius * Math.cos(angle),
+        y: GRAPH_CENTER + radius * Math.sin(angle)
+      };
+    });
+  });
+  return positions;
+}
+
 type InternalLinkSuggestion = {
   url: string;
   reason: string;
@@ -358,12 +405,12 @@ const navItems = [
 
 // Audit and Opportunities are already part of the single project dashboard
 // view (findings and opportunities render inside each project card), so
-// they show the same workspace as Dashboard. The rest map to epics that
-// are still Backlog/parked and have no dedicated view built yet.
-const BUILT_SECTIONS = new Set(["Dashboard", "Audit", "Opportunities"]);
+// they show the same workspace as Dashboard. Graph has its own dedicated
+// view. The rest map to epics that are still Backlog/parked and have no
+// dedicated view built yet.
+const BUILT_SECTIONS = new Set(["Dashboard", "Audit", "Opportunities", "Graph"]);
 const UNBUILT_SECTION_NOTES: Record<string, string> = {
-  Graph: "Knowledge graph and visualization (SEO-6) is not built yet.",
-  Content: "Content brief studio (SEO-8) is not built yet.",
+  Content: "Content Brief Studio (SEO-8) is built, but has no dedicated page yet - generate briefs from the Task Board on the Opportunities tab.",
   Backlinks: "Backlink and authority radar (SEO-9) is parked - see the SEO-91 spike findings in the decision log.",
   Reports: "Reports, exports, and Obsidian workflow (SEO-10) is not built yet.",
   Settings: "No settings UI is scoped yet. Local configuration currently lives in the .env file."
@@ -480,6 +527,12 @@ async function fetchProjectTasks(projectId: number) {
   return (await response.json()) as OpportunityTask[];
 }
 
+async function fetchProjectGraph(projectId: number) {
+  const response = await fetch(`/api/projects/${projectId}/graph`);
+  if (!response.ok) throw new Error("Could not load graph");
+  return (await response.json()) as ProjectGraph | null;
+}
+
 async function fetchTaskBrief(taskId: number) {
   const response = await fetch(`/api/tasks/${taskId}/brief`);
   if (!response.ok) throw new Error("Could not generate content brief");
@@ -524,10 +577,13 @@ function App() {
   const [activeBriefTaskId, setActiveBriefTaskId] = useState<Record<number, number | null>>({});
   const [briefs, setBriefs] = useState<Record<number, ContentBrief>>({});
   const [briefLoading, setBriefLoading] = useState<number | null>(null);
+  const [graphs, setGraphs] = useState<Record<number, ProjectGraph | null>>({});
+  const [selectedGraphNodeId, setSelectedGraphNodeId] = useState<Record<number, string | null>>({});
   const [crawlingProjectId, setCrawlingProjectId] = useState<number | null>(null);
   const [activeSection, setActiveSection] = useState<string>("Dashboard");
   const showAudit = activeSection === "Dashboard" || activeSection === "Audit";
   const showOpportunities = activeSection === "Dashboard" || activeSection === "Opportunities";
+  const showGraph = activeSection === "Graph";
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -705,6 +761,11 @@ function App() {
       items.map(async (project) => [project.id, await fetchProjectTasks(project.id)] as const)
     );
     setTasks(Object.fromEntries(taskEntries));
+
+    const graphEntries = await Promise.all(
+      items.map(async (project) => [project.id, await fetchProjectGraph(project.id)] as const)
+    );
+    setGraphs(Object.fromEntries(graphEntries));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -767,6 +828,7 @@ function App() {
       const opportunitiesResult = await fetchProjectOpportunities(project.id);
       const executionPlanResult = await fetchProjectExecutionPlan(project.id);
       const tasksResult = await fetchProjectTasks(project.id);
+      const graphResult = await fetchProjectGraph(project.id);
       setCrawlRuns((current) => ({ ...current, [project.id]: [run, ...(current[project.id] ?? [])] }));
       setCrawlPages((current) => ({ ...current, [project.id]: pages }));
       setAuditFindings((current) => ({ ...current, [project.id]: findings }));
@@ -782,6 +844,7 @@ function App() {
       setOpportunities((current) => ({ ...current, [project.id]: opportunitiesResult }));
       setExecutionPlans((current) => ({ ...current, [project.id]: executionPlanResult }));
       setTasks((current) => ({ ...current, [project.id]: tasksResult }));
+      setGraphs((current) => ({ ...current, [project.id]: graphResult }));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not start crawl");
     } finally {
@@ -1480,6 +1543,101 @@ function App() {
                     </div>
                   ) : null}
                     </>
+                  ) : null}
+                  {showGraph && graphs[project.id] ? (
+                    <div className="project-graph">
+                      <div className="section-label">
+                        <strong>Knowledge Graph</strong>
+                        <span className="brief-actions">
+                          <a className="brief-export" href={`/api/projects/${project.id}/graph.json`}>
+                            Export JSON
+                          </a>
+                        </span>
+                      </div>
+                      {(() => {
+                        const graph = graphs[project.id]!;
+                        const positions = computeGraphLayout(graph);
+                        const selectedId = selectedGraphNodeId[project.id] ?? null;
+                        const selectedNode = graph.nodes.find((node) => node.id === selectedId) ?? null;
+                        const connectedEdges = selectedId
+                          ? graph.edges.filter((edge) => edge.source === selectedId || edge.target === selectedId)
+                          : [];
+                        const nodeById = new Map(graph.nodes.map((node) => [node.id, node]));
+                        return (
+                          <>
+                            <svg className="graph-canvas" viewBox="0 0 720 720">
+                              {graph.edges.map((edge, index) => {
+                                const source = positions[edge.source];
+                                const target = positions[edge.target];
+                                if (!source || !target) return null;
+                                return (
+                                  <line
+                                    className="graph-edge"
+                                    data-type={edge.type}
+                                    key={index}
+                                    x1={source.x}
+                                    y1={source.y}
+                                    x2={target.x}
+                                    y2={target.y}
+                                  />
+                                );
+                              })}
+                              {graph.nodes.map((node) => {
+                                const position = positions[node.id];
+                                if (!position) return null;
+                                const radius = node.type === "project" ? 16 : node.type === "task" ? 7 : 11;
+                                return (
+                                  <g
+                                    className="graph-node-group"
+                                    key={node.id}
+                                    onClick={() =>
+                                      setSelectedGraphNodeId((current) => ({ ...current, [project.id]: node.id }))
+                                    }
+                                  >
+                                    <circle
+                                      cx={position.x}
+                                      cy={position.y}
+                                      data-selected={node.id === selectedId}
+                                      data-type={node.type}
+                                      r={radius}
+                                    />
+                                    <text className="graph-node-label" x={position.x} y={position.y + radius + 11}>
+                                      {node.label.length > 22 ? `${node.label.slice(0, 22)}...` : node.label}
+                                    </text>
+                                  </g>
+                                );
+                              })}
+                            </svg>
+                            {selectedNode ? (
+                              <div className="graph-detail">
+                                <strong>{selectedNode.label}</strong>
+                                <small>
+                                  {selectedNode.type}
+                                  {selectedNode.status ? ` · ${selectedNode.status}` : ""}
+                                  {selectedNode.impact ? ` · ${selectedNode.impact} impact` : ""}
+                                </small>
+                                <ul>
+                                  {connectedEdges.map((edge, index) => {
+                                    const otherId = edge.source === selectedId ? edge.target : edge.source;
+                                    const otherNode = nodeById.get(otherId);
+                                    const direction = edge.source === selectedId ? "→" : "←";
+                                    return (
+                                      <li key={index}>
+                                        {edge.type} {direction} {otherNode ? otherNode.label : otherId}
+                                      </li>
+                                    );
+                                  })}
+                                </ul>
+                              </div>
+                            ) : (
+                              <p className="empty-state">Click a node to inspect its relationships.</p>
+                            )}
+                          </>
+                        );
+                      })()}
+                    </div>
+                  ) : showGraph ? (
+                    <p className="empty-state">No graph data yet - add project details or run a crawl.</p>
                   ) : null}
                   {showAudit ? (
                     <>
