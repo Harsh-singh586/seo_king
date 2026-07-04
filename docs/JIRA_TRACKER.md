@@ -158,7 +158,7 @@ Model and visualize pages, keywords, topics, entities, competitors, backlinks, a
 | SEO-61 | Story | Define graph node and edge schema | P1 | Done |
 | SEO-62 | Story | Generate graph from crawled pages | P1 | Done |
 | SEO-63 | Story | Add graph visualization UI | P1 | Done |
-| SEO-64 | Story | Add filters for pages, topics, entities, and tasks | P2 | Backlog |
+| SEO-64 | Story | Add filters for pages, topics, entities, and tasks | P2 | Done |
 | SEO-65 | Task | Integrate Graphify output where useful | P2 | Backlog |
 
 Acceptance criteria:

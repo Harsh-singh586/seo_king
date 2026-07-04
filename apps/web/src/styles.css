@@ -1268,6 +1268,20 @@ h2 {
   padding-top: 10px;
 }
 
+.graph-filters {
+  display: flex;
+  gap: 12px;
+}
+
+.graph-filters label {
+  align-items: center;
+  color: #3a5056;
+  display: flex;
+  font-size: 12px;
+  font-weight: 700;
+  gap: 4px;
+}
+
 .graph-canvas {
   background: #f7f9fa;
   border: 1px solid #dfe7e9;

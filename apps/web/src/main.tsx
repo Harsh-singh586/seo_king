@@ -294,6 +294,24 @@ type ProjectGraph = {
 
 const GRAPH_CENTER = 360;
 const GRAPH_RING_RADIUS: Record<string, number> = { project: 0, topic: 170, page: 290, task: 410 };
+const GRAPH_FILTERABLE_TYPES = ["topic", "page", "task"] as const;
+const GRAPH_FILTER_LABELS: Record<string, string> = { topic: "Topics", page: "Pages", task: "Tasks" };
+
+function graphFilterFor(filters: Record<number, Record<string, boolean>>, projectId: number): Record<string, boolean> {
+  const projectFilters = filters[projectId] ?? {};
+  return {
+    topic: projectFilters.topic ?? true,
+    page: projectFilters.page ?? true,
+    task: projectFilters.task ?? true
+  };
+}
+
+function filterGraph(graph: ProjectGraph, typeFilter: Record<string, boolean>): ProjectGraph {
+  const visibleNodes = graph.nodes.filter((node) => node.type === "project" || typeFilter[node.type] !== false);
+  const visibleIds = new Set(visibleNodes.map((node) => node.id));
+  const visibleEdges = graph.edges.filter((edge) => visibleIds.has(edge.source) && visibleIds.has(edge.target));
+  return { ...graph, nodes: visibleNodes, edges: visibleEdges };
+}
 
 function computeGraphLayout(graph: ProjectGraph): Record<string, { x: number; y: number }> {
   const byType: Record<string, GraphNode[]> = {};
@@ -579,6 +597,7 @@ function App() {
   const [briefLoading, setBriefLoading] = useState<number | null>(null);
   const [graphs, setGraphs] = useState<Record<number, ProjectGraph | null>>({});
   const [selectedGraphNodeId, setSelectedGraphNodeId] = useState<Record<number, string | null>>({});
+  const [graphTypeFilters, setGraphTypeFilters] = useState<Record<number, Record<string, boolean>>>({});
   const [crawlingProjectId, setCrawlingProjectId] = useState<number | null>(null);
   const [activeSection, setActiveSection] = useState<string>("Dashboard");
   const showAudit = activeSection === "Dashboard" || activeSection === "Audit";
@@ -1554,8 +1573,28 @@ function App() {
                           </a>
                         </span>
                       </div>
+                      <div className="graph-filters">
+                        {GRAPH_FILTERABLE_TYPES.map((type) => {
+                          const currentFilter = graphFilterFor(graphTypeFilters, project.id);
+                          return (
+                            <label key={type}>
+                              <input
+                                checked={currentFilter[type]}
+                                onChange={(event) =>
+                                  setGraphTypeFilters((current) => ({
+                                    ...current,
+                                    [project.id]: { ...graphFilterFor(current, project.id), [type]: event.target.checked }
+                                  }))
+                                }
+                                type="checkbox"
+                              />
+                              {GRAPH_FILTER_LABELS[type]}
+                            </label>
+                          );
+                        })}
+                      </div>
                       {(() => {
-                        const graph = graphs[project.id]!;
+                        const graph = filterGraph(graphs[project.id]!, graphFilterFor(graphTypeFilters, project.id));
                         const positions = computeGraphLayout(graph);
                         const selectedId = selectedGraphNodeId[project.id] ?? null;
                         const selectedNode = graph.nodes.find((node) => node.id === selectedId) ?? null;
