@@ -1722,9 +1722,19 @@ function App() {
                     <div className="project-report">
                       <div className="section-label">
                         <strong>Project Report</strong>
-                        <a className="brief-export" href={`/api/projects/${project.id}/report.md`}>
-                          Export Markdown
-                        </a>
+                        <span className="brief-actions">
+                          <a
+                            className="brief-export"
+                            href={`/api/projects/${project.id}/report.html`}
+                            rel="noreferrer"
+                            target="_blank"
+                          >
+                            View HTML Report
+                          </a>
+                          <a className="brief-export" href={`/api/projects/${project.id}/report.md`}>
+                            Export Markdown
+                          </a>
+                        </span>
                       </div>
                       {reports[project.id]!.has_crawl_data ? (
                         <>

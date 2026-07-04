@@ -233,7 +233,7 @@ Export audits, briefs, plans, and graph notes to local files.
 | Key | Type | Summary | Priority | Status |
 | --- | --- | --- | --- | --- |
 | SEO-101 | Story | Export audit report as Markdown | P2 | Done |
-| SEO-102 | Story | Export audit report as HTML | P2 | Backlog |
+| SEO-102 | Story | Export audit report as HTML | P2 | Done |
 | SEO-103 | Story | Export content briefs to Obsidian-compatible notes | P2 | Backlog |
 | SEO-104 | Story | Generate project summary report | P2 | Done |
 

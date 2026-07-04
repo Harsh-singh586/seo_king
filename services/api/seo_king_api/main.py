@@ -40,7 +40,7 @@ from .models import (
 from .execution_plan import analyze_execution_plan_for_project, analyze_execution_plan_for_run
 from .opportunities import analyze_opportunities_for_project, analyze_opportunities_for_run
 from .project_graph import build_project_graph
-from .project_report import build_project_report, render_report_markdown
+from .project_report import build_project_report, render_report_html, render_report_markdown
 from .tasks import list_tasks_for_project, sync_opportunity_tasks_for_run, update_task_status
 from .robots_analysis import analyze_search_bot_access, build_search_bot_findings, save_search_bot_access
 from .scoring import summarize_audit
@@ -737,6 +737,15 @@ def get_project_report_markdown(project_id: int) -> Response:
         media_type="text/markdown",
         headers={"Content-Disposition": f'attachment; filename="project-{project_id}-report.md"'},
     )
+
+
+@app.get("/projects/{project_id}/report.html")
+def get_project_report_html(project_id: int) -> Response:
+    with connect(settings.database_path) as connection:
+        report = build_project_report(connection, project_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+    return Response(content=render_report_html(report), media_type="text/html")
 
 
 @app.get("/tasks/{task_id}/brief.md")
