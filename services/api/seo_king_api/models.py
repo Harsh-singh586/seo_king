@@ -344,6 +344,12 @@ class ProjectReport(BaseModel):
     execution_plan_weeks: list[ExecutionWeekSummary]
 
 
+class DetectedFact(BaseModel):
+    type: str
+    text: str
+    url: str
+
+
 class GraphNode(BaseModel):
     id: str
     type: str

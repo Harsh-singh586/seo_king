@@ -98,11 +98,15 @@ Crawl a website and create a structured inventory of pages, links, and metadata.
 | SEO-35 | Story | Build page inventory UI | P1 | Done |
 | SEO-36 | Task | Respect robots.txt by default | P1 | Done |
 | SEO-37 | Story | Flag pages likely requiring JavaScript rendering | P1 | Done |
+| SEO-38 | Story | Detect pricing, years-in-business, and credential facts from crawled pages | P1 | Done |
 
 Acceptance criteria:
 
 - User can run a crawl for a saved project.
 - Crawl stores page URL, status code, metadata, headings, internal links, external links, and extracted text.
+- Detected facts (pricing, years in business, credentials) are surfaced as review-before-adding
+  candidates - never auto-written into a project's Verified Facts, since a misdetected or stale
+  price treated as ground truth would be worse than no fact at all.
 - Crawl has configurable page limit and depth.
 - UI lists crawled pages with basic filters.
 - Pages with SPA framework fingerprints (near-empty body, bundled `<script>` tags) and very low extracted word count are flagged as "may require JavaScript rendering" rather than reported as plain thin content.

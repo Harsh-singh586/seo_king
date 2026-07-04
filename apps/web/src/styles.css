@@ -327,6 +327,53 @@ h2 {
   justify-self: start;
 }
 
+.detected-facts {
+  background: #ffffff;
+  border: 1px solid #dfe7e9;
+  border-radius: 8px;
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+}
+
+.detected-facts > strong {
+  color: #3a5056;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.detected-facts ul {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.detected-facts li {
+  align-items: center;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: auto 1fr auto;
+}
+
+.detected-fact-type {
+  background: #edf2f3;
+  border-radius: 8px;
+  color: #3a5056;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 3px 6px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.detected-fact-text {
+  color: #4d5f65;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
 .project-meta dt {
   color: #5c6f76;
   font-size: 12px;

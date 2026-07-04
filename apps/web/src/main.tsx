@@ -407,6 +407,18 @@ type GscStrikingDistanceKeyword = {
   fetched_at: string;
 };
 
+type DetectedFact = {
+  type: string;
+  text: string;
+  url: string;
+};
+
+const DETECTED_FACT_LABELS: Record<string, string> = {
+  pricing: "Pricing",
+  years_in_business: "Years in Business",
+  credential: "Credential"
+};
+
 type OpportunityTask = {
   id: number;
   project_id: number;
@@ -663,6 +675,12 @@ async function updateArticleStatus(articleId: number, status: string) {
   return (await response.json()) as GeneratedArticle;
 }
 
+async function fetchDetectedFacts(projectId: number) {
+  const response = await fetch(`/api/projects/${projectId}/detected-facts`);
+  if (!response.ok) throw new Error("Could not load detected facts");
+  return (await response.json()) as DetectedFact[];
+}
+
 async function fetchGscStatus(projectId: number) {
   const response = await fetch(`/api/projects/${projectId}/gsc/status`);
   if (!response.ok) throw new Error("Could not load Search Console status");
@@ -763,6 +781,7 @@ function App() {
     author_bio: ""
   });
   const [savingFacts, setSavingFacts] = useState(false);
+  const [detectedFacts, setDetectedFacts] = useState<Record<number, DetectedFact[]>>({});
   const [titleSuggestions, setTitleSuggestions] = useState<Record<string, string[]>>({});
   const [titleLoading, setTitleLoading] = useState<string | null>(null);
   const [graphs, setGraphs] = useState<Record<number, ProjectGraph | null>>({});
@@ -989,6 +1008,11 @@ function App() {
       items.map(async (project) => [project.id, await fetchGscStrikingDistance(project.id)] as const)
     );
     setGscKeywords(Object.fromEntries(gscKeywordEntries));
+
+    const detectedFactEntries = await Promise.all(
+      items.map(async (project) => [project.id, await fetchDetectedFacts(project.id)] as const)
+    );
+    setDetectedFacts(Object.fromEntries(detectedFactEntries));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -1065,6 +1089,15 @@ function App() {
     }
   }
 
+  function handleAddDetectedFact(fact: DetectedFact) {
+    setFactsForm((current) => ({
+      ...current,
+      verified_facts: current.verified_facts
+        ? `${current.verified_facts}\n${fact.text} (source: ${fact.url})`
+        : `${fact.text} (source: ${fact.url})`
+    }));
+  }
+
   async function handleStartCrawl(project: Project) {
     setCrawlingProjectId(project.id);
     setError(null);
@@ -1095,6 +1128,7 @@ function App() {
       const tasksResult = await fetchProjectTasks(project.id);
       const graphResult = await fetchProjectGraph(project.id);
       const reportResult = await fetchProjectReport(project.id);
+      const detectedFactsResult = await fetchDetectedFacts(project.id);
       setCrawlRuns((current) => ({ ...current, [project.id]: [run, ...(current[project.id] ?? [])] }));
       setCrawlPages((current) => ({ ...current, [project.id]: pages }));
       setAuditFindings((current) => ({ ...current, [project.id]: findings }));
@@ -1112,6 +1146,7 @@ function App() {
       setTasks((current) => ({ ...current, [project.id]: tasksResult }));
       setGraphs((current) => ({ ...current, [project.id]: graphResult }));
       setReports((current) => ({ ...current, [project.id]: reportResult }));
+      setDetectedFacts((current) => ({ ...current, [project.id]: detectedFactsResult }));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not start crawl");
     } finally {
@@ -1425,6 +1460,26 @@ function App() {
                   </dl>
                   {editingFactsProjectId === project.id ? (
                     <div className="facts-editor">
+                      {detectedFacts[project.id]?.length ? (
+                        <div className="detected-facts">
+                          <strong>Detected from your site - review before adding</strong>
+                          <ul>
+                            {detectedFacts[project.id].map((fact, index) => (
+                              <li key={index}>
+                                <span className="detected-fact-type">{DETECTED_FACT_LABELS[fact.type] ?? fact.type}</span>
+                                <span className="detected-fact-text">{fact.text}</span>
+                                <button
+                                  className="brief-button"
+                                  onClick={() => handleAddDetectedFact(fact)}
+                                  type="button"
+                                >
+                                  Add
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ) : null}
                       <label>
                         <span>Verified Facts (real pricing, years in business, certifications)</span>
                         <textarea

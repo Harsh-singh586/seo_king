@@ -30,6 +30,7 @@ from .models import (
     CrawlRun,
     ContentBrief,
     CrawlRunCreate,
+    DetectedFact,
     ExecutionPlan,
     GeneratedArticle,
     GscAuthUrl,
@@ -53,6 +54,7 @@ from .models import (
     TopicResearch,
 )
 from .execution_plan import analyze_execution_plan_for_project, analyze_execution_plan_for_run
+from .facts_extraction import analyze_detected_facts_for_project, analyze_detected_facts_for_run
 from .gsc_integration import (
     GscError,
     build_auth_url,
@@ -698,6 +700,26 @@ def get_project_topic_research(project_id: int) -> TopicResearch | None:
             raise HTTPException(status_code=404, detail="Project not found")
         result = analyze_topic_research(connection, project_id)
     return TopicResearch(**result) if result else None
+
+
+@app.get("/crawl-runs/{crawl_run_id}/detected-facts", response_model=list[DetectedFact])
+def list_crawl_detected_facts(crawl_run_id: int) -> list[DetectedFact]:
+    with connect(settings.database_path) as connection:
+        crawl_run = connection.execute("SELECT id FROM crawl_runs WHERE id = ?", (crawl_run_id,)).fetchone()
+        if crawl_run is None:
+            raise HTTPException(status_code=404, detail="Crawl run not found")
+        facts = analyze_detected_facts_for_run(connection, crawl_run_id)
+    return [DetectedFact(**fact) for fact in facts]
+
+
+@app.get("/projects/{project_id}/detected-facts", response_model=list[DetectedFact])
+def list_project_detected_facts(project_id: int) -> list[DetectedFact]:
+    with connect(settings.database_path) as connection:
+        project = connection.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if project is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+        facts = analyze_detected_facts_for_project(connection, project_id)
+    return [DetectedFact(**fact) for fact in facts]
 
 
 @app.get("/projects/{project_id}/opportunities", response_model=list[Opportunity])
