@@ -68,6 +68,8 @@ class ExtractedPage:
     headings: list[dict[str, str]] = field(default_factory=list)
     links: list[dict[str, str]] = field(default_factory=list)
     image_alt_text: list[str] = field(default_factory=list)
+    image_count: int = 0
+    images_missing_alt_count: int = 0
     json_ld: list[str] = field(default_factory=list)
     open_graph: dict[str, str] = field(default_factory=dict)
     extracted_text: str = ""
@@ -128,9 +130,12 @@ class SeoHtmlParser(HTMLParser):
                     "rel": attrs_map.get("rel", ""),
                 }
         elif tag == "img":
+            self.page.image_count += 1
             alt = attrs_map.get("alt", "").strip()
             if alt:
                 self.page.image_alt_text.append(alt)
+            else:
+                self.page.images_missing_alt_count += 1
         elif tag == "script":
             self.current_script_type = attrs_map.get("type", "").lower()
             if self.current_script_type == "application/ld+json":
@@ -291,6 +296,8 @@ def save_page(connection, crawl_run_id: int, page: dict) -> int:
           internal_links_json,
           external_links_json,
           image_alt_text_json,
+          image_count,
+          images_missing_alt_count,
           json_ld_json,
           open_graph_json,
           extracted_text,
@@ -300,7 +307,7 @@ def save_page(connection, crawl_run_id: int, page: dict) -> int:
           error,
           skip_reason
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             crawl_run_id,
@@ -319,6 +326,8 @@ def save_page(connection, crawl_run_id: int, page: dict) -> int:
             json.dumps(page.get("internal_links", [])),
             json.dumps(page.get("external_links", [])),
             json.dumps(page.get("image_alt_text", [])),
+            page.get("image_count", 0),
+            page.get("images_missing_alt_count", 0),
             json.dumps(page.get("json_ld", [])),
             json.dumps(page.get("open_graph", {})),
             page.get("extracted_text", ""),
@@ -435,6 +444,8 @@ def run_crawl(connection, project_id: int, start_url: str, max_pages: int, max_d
                             "internal_links": internal_links,
                             "external_links": external_links,
                             "image_alt_text": extracted.image_alt_text,
+                            "image_count": extracted.image_count,
+                            "images_missing_alt_count": extracted.images_missing_alt_count,
                             "json_ld": extracted.json_ld,
                             "open_graph": extracted.open_graph,
                             "extracted_text": extracted.extracted_text,

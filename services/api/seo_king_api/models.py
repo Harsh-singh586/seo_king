@@ -75,6 +75,8 @@ class CrawlPage(BaseModel):
     internal_links: list[str]
     external_links: list[str]
     image_alt_text: list[str]
+    image_count: int
+    images_missing_alt_count: int
     json_ld: list[str]
     open_graph: dict[str, str]
     extracted_text: str

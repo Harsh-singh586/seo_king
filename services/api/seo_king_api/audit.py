@@ -1,3 +1,4 @@
+import json
 from urllib.parse import urlparse
 
 
@@ -5,11 +6,14 @@ INDEXABILITY_CATEGORY = "indexability"
 METADATA_CATEGORY = "metadata"
 INTERNAL_LINK_CATEGORY = "internal_links"
 LINK_HEALTH_CATEGORY = "link_health"
+PAGE_HEALTH_CATEGORY = "page_health"
 TITLE_MIN_LENGTH = 30
 TITLE_MAX_LENGTH = 60
 DESCRIPTION_MIN_LENGTH = 70
 DESCRIPTION_MAX_LENGTH = 160
 WEAK_INCOMING_LINK_THRESHOLD = 2
+RESPONSE_TIME_MEDIUM_MS = 3000
+RESPONSE_TIME_HIGH_MS = 6000
 
 
 def has_noindex(value: str) -> bool:
@@ -645,12 +649,99 @@ def analyze_link_health(connection, crawl_run_id: int) -> list[dict]:
     return findings
 
 
+def analyze_page_health(connection, crawl_run_id: int) -> list[dict]:
+    rows = connection.execute(
+        """
+        SELECT *
+        FROM crawl_pages
+        WHERE crawl_run_id = ?
+        ORDER BY depth ASC, id ASC
+        """,
+        (crawl_run_id,),
+    ).fetchall()
+    findings: list[dict] = []
+
+    for page in rows:
+        if not is_auditable_html_page(page):
+            continue
+
+        url = page_url(page)
+        fetch_duration_ms = page["fetch_duration_ms"]
+
+        if fetch_duration_ms >= RESPONSE_TIME_HIGH_MS:
+            add_finding(
+                findings,
+                page,
+                "slow_response_time",
+                "high",
+                "Server response time is very slow",
+                f"{url} took {fetch_duration_ms}ms to fetch.",
+                "Investigate server/hosting performance - slow response time delays crawling and hurts "
+                "Core Web Vitals.",
+                PAGE_HEALTH_CATEGORY,
+            )
+        elif fetch_duration_ms >= RESPONSE_TIME_MEDIUM_MS:
+            add_finding(
+                findings,
+                page,
+                "slow_response_time",
+                "medium",
+                "Server response time is slow",
+                f"{url} took {fetch_duration_ms}ms to fetch.",
+                "Investigate server/hosting performance to bring response time down.",
+                PAGE_HEALTH_CATEGORY,
+            )
+
+        headings = json.loads(page["headings_json"] or "[]")
+        h1_count = sum(1 for heading in headings if heading.get("level") == "h1")
+
+        if h1_count == 0:
+            add_finding(
+                findings,
+                page,
+                "missing_h1",
+                "medium",
+                "No H1 heading found",
+                f"{url} has no H1 heading.",
+                "Add a single, descriptive H1 heading that states the page's main topic.",
+                PAGE_HEALTH_CATEGORY,
+            )
+        elif h1_count > 1:
+            add_finding(
+                findings,
+                page,
+                "multiple_h1",
+                "low",
+                "Multiple H1 headings found",
+                f"{url} has {h1_count} H1 headings.",
+                "Use a single H1 for the page's main topic and demote the rest to H2 or lower.",
+                PAGE_HEALTH_CATEGORY,
+            )
+
+        images_missing_alt_count = page["images_missing_alt_count"]
+        if images_missing_alt_count > 0:
+            image_count = page["image_count"]
+            add_finding(
+                findings,
+                page,
+                "missing_image_alt_text",
+                "low",
+                "Images missing alt text",
+                f"{url} has {images_missing_alt_count} of {image_count} image(s) missing alt text.",
+                "Add descriptive alt text to every meaningful image for accessibility and image search.",
+                PAGE_HEALTH_CATEGORY,
+            )
+
+    return findings
+
+
 def analyze_audit_findings(connection, crawl_run_id: int) -> list[dict]:
     return [
         *analyze_indexability(connection, crawl_run_id),
         *analyze_metadata(connection, crawl_run_id),
         *analyze_internal_links(connection, crawl_run_id),
         *analyze_link_health(connection, crawl_run_id),
+        *analyze_page_health(connection, crawl_run_id),
     ]
 
 

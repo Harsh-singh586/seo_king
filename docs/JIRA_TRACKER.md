@@ -125,7 +125,7 @@ Analyze crawled pages for technical SEO, crawlability, and indexability issues.
 | SEO-45 | Story | Implement broken link checks | P1 | Done |
 | SEO-46 | Task | Add audit scoring model with evidence | P1 | Done |
 | SEO-47 | Story | Detect major search engine bots blocked by robots.txt | P0 | Done |
-| SEO-48 | Story | Flag slow server response time, missing/multiple H1, and missing image alt text | P2 | Backlog |
+| SEO-48 | Story | Flag slow server response time, missing/multiple H1, and missing image alt text | P2 | Done |
 
 Acceptance criteria:
 
@@ -138,6 +138,16 @@ Acceptance criteria:
   turned into a finding), missing/multiple H1 tags, and images missing alt text are each flagged
   as findings - surfaced from the "seo-strategy-guide.md" review (2026-07-04): the underlying data
   already exists in `crawl_pages`, it was just never turned into audit findings.
+
+SEO-48 implementation notes: new `analyze_page_health()` in `audit.py` under a new `page_health`
+category (the existing category scoring in `scoring.py` is category-agnostic, so this needed no
+scoring changes). Slow response uses two thresholds (medium >=3000ms, high >=6000ms). Missing/
+multiple H1 counts `h1`-level entries already present in `headings_json`. Missing alt text required
+a real crawler fix first: `image_alt_text_json` only ever stored alt text that was *present* -
+images without alt were silently dropped, so there was no way to know how many images existed in
+total or how many were missing it. Added `image_count`/`images_missing_alt_count` columns
+(`crawl_pages`) and matching `ExtractedPage` fields, so the finding can report "N of M images
+missing alt text" with a real denominator.
 
 ### SEO-5: Content Quality, AEO, and GEO Analysis
 

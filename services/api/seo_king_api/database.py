@@ -310,6 +310,12 @@ MIGRATIONS: tuple[tuple[str, str, str], ...] = (
     # same shape as services/target_locations, so topic_research can detect the
     # missing "service tailored to audience" page type (SEO-131).
     ("projects", "target_audiences", "TEXT NOT NULL DEFAULT ''"),
+    # image_count/images_missing_alt_count let audit findings report "N of M
+    # images missing alt text" - image_alt_text_json alone only ever stored
+    # alt text that was actually present, so there was no way to know how many
+    # images existed in total or how many were missing it (SEO-48).
+    ("crawl_pages", "image_count", "INTEGER NOT NULL DEFAULT 0"),
+    ("crawl_pages", "images_missing_alt_count", "INTEGER NOT NULL DEFAULT 0"),
 )
 
 
