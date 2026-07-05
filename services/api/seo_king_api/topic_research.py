@@ -2,6 +2,7 @@ import json
 from collections import Counter
 
 from .audit import is_auditable_html_page
+from .content_analysis import normalize_text
 from .database import split_lines
 from .entity_analysis import matched_values, page_text
 
@@ -54,6 +55,18 @@ def zero_coverage_topics(project, entity_rows) -> list[dict]:
 MAX_AUDIENCE_GAPS = 20
 
 
+def structural_text(page) -> str:
+    # Title/headings only, deliberately narrower than entity_analysis.page_text
+    # (which also includes up to 6000 chars of body text). A genuine
+    # audience-specific landing page names its audience prominently in the
+    # title or a heading - a page that merely mentions the audience once in
+    # passing body copy (e.g. an anecdote) should not count as "already
+    # covers this audience."
+    headings = load_json(page["headings_json"], [])
+    heading_text = " ".join(item.get("text", "") for item in headings if isinstance(item, dict))
+    return normalize_text(" ".join([page["title"], heading_text]))
+
+
 def audience_service_gaps(project, pages, covered_services: set[str], limit: int = MAX_AUDIENCE_GAPS) -> list[dict]:
     # Scoped to declared audiences x already-covered services only (not every
     # declared service) - covered_services is proof the business already ranks
@@ -63,13 +76,16 @@ def audience_service_gaps(project, pages, covered_services: set[str], limit: int
     if not declared_audiences or not covered_services:
         return []
 
-    page_texts = [page_text(page) for page in pages if is_auditable_html_page(page)]
+    auditable_pages = [page for page in pages if is_auditable_html_page(page)]
+    page_bodies = [page_text(page) for page in auditable_pages]
+    page_structures = [structural_text(page) for page in auditable_pages]
 
     gaps = []
     for service in sorted(covered_services):
         for audience in declared_audiences:
             has_landing_page = any(
-                matched_values([service], text) and matched_values([audience], text) for text in page_texts
+                matched_values([service], body) and matched_values([audience], structure)
+                for body, structure in zip(page_bodies, page_structures)
             )
             if not has_landing_page:
                 gaps.append(
