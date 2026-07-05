@@ -316,6 +316,8 @@ MIGRATIONS: tuple[tuple[str, str, str], ...] = (
     # images existed in total or how many were missing it (SEO-48).
     ("crawl_pages", "image_count", "INTEGER NOT NULL DEFAULT 0"),
     ("crawl_pages", "images_missing_alt_count", "INTEGER NOT NULL DEFAULT 0"),
+    ("ai_crawler_access", "claudebot_allowed", "INTEGER NOT NULL DEFAULT 1"),
+    ("ai_crawler_access", "perplexitybot_allowed", "INTEGER NOT NULL DEFAULT 1"),
 )
 
 

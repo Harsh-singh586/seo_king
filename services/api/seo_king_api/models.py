@@ -226,6 +226,8 @@ class AiCrawlerAccess(BaseModel):
     oai_searchbot_allowed: bool
     gptbot_allowed: bool
     chatgpt_user_allowed: bool
+    claudebot_allowed: bool
+    perplexitybot_allowed: bool
     evidence: list[str]
     recommendations: list[str]
     created_at: str

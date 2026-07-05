@@ -162,7 +162,7 @@ Evaluate whether pages are useful, answer-ready, entity-clear, and suitable for 
 | SEO-55 | Story | Score evidence, citations, and original proof | P1 | Done |
 | SEO-56 | Story | Check AI crawler access recommendations | P2 | Done |
 | SEO-57 | Story | Keyword and topic research from intent, entities, and questions | P1 | Done |
-| SEO-58 | Task | Expand AI crawler access check to ClaudeBot and PerplexityBot | P2 | Backlog |
+| SEO-58 | Task | Expand AI crawler access check to ClaudeBot and PerplexityBot | P2 | Done |
 | SEO-59 | Story | Generate `llms.txt` listing citation-worthy pages | P2 | Backlog |
 
 Acceptance criteria:
@@ -177,6 +177,12 @@ Acceptance criteria:
   calls out both for AI citation visibility.
 - `llms.txt` can be generated for a project from data already collected (topic/entity coverage,
   highest-evidence pages), matching the emerging (unofficial) convention the guide describes.
+
+SEO-58 implementation notes: `AI_CRAWLERS` in `ai_crawler_analysis.py` extended from the three
+OpenAI bots to five, adding `ClaudeBot` (Anthropic) and `PerplexityBot`. `access_by_bot()` and the
+DB/model plumbing already iterated generically over `AI_CRAWLERS`/a fixed dict, so most of the
+change was additive (new migration columns, model fields, evidence lines, and two new
+`recommendations_for()` branches) rather than restructuring existing logic.
 
 ### SEO-6: SEO Knowledge Graph and Visualization
 

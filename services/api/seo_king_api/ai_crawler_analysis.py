@@ -11,7 +11,12 @@ USER_AGENT = "SEO King Local Crawler/0.1"
 # - OAI-SearchBot: surfaces the site in ChatGPT search features.
 # - GPTBot: crawls content that may be used to train foundation models.
 # - ChatGPT-User: user-triggered actions, not automatic crawling.
-AI_CRAWLERS = ("OAI-SearchBot", "GPTBot", "ChatGPT-User")
+# Anthropic's ClaudeBot (https://docs.anthropic.com/en/docs/claude-bot) crawls content that may be
+# used to train Claude and to answer citations. Perplexity's PerplexityBot
+# (https://docs.perplexity.ai/guides/bots) crawls content surfaced in Perplexity's AI answers -
+# both explicitly named in the seo-strategy-guide.md review (2026-07-04) as GEO-relevant crawlers
+# alongside the OpenAI bots already checked here.
+AI_CRAWLERS = ("OAI-SearchBot", "GPTBot", "ChatGPT-User", "ClaudeBot", "PerplexityBot")
 
 
 def fetch_robots_text(client: httpx.Client, domain: str) -> str | None:
@@ -59,9 +64,20 @@ def recommendations_for(robots_found: bool, access: dict[str, bool]) -> list[str
         recommendations.append(
             "ChatGPT-User is disallowed - user-triggered ChatGPT actions against this site will be blocked."
         )
+    if not access["ClaudeBot"]:
+        recommendations.append(
+            "ClaudeBot is disallowed - this site cannot be crawled for Claude training or citations. "
+            "Allow it if visibility in Claude's answers is desired."
+        )
+    if not access["PerplexityBot"]:
+        recommendations.append(
+            "PerplexityBot is disallowed - this site will not be crawled for Perplexity's AI answers. "
+            "Allow it if visibility in Perplexity search results is desired."
+        )
     if not recommendations:
         recommendations.append(
-            "All documented OpenAI crawlers are allowed. Review periodically as AI crawler policies evolve."
+            "All documented AI crawlers (OpenAI, Anthropic, Perplexity) are allowed. Review "
+            "periodically as AI crawler policies evolve."
         )
     return recommendations
 
@@ -78,6 +94,8 @@ def check_ai_crawler_access(domain: str) -> dict:
         f"OAI-SearchBot (ChatGPT search visibility) allowed: {'yes' if access['OAI-SearchBot'] else 'no'}.",
         f"GPTBot (AI training) allowed: {'yes' if access['GPTBot'] else 'no'}.",
         f"ChatGPT-User (user-triggered actions) allowed: {'yes' if access['ChatGPT-User'] else 'no'}.",
+        f"ClaudeBot (Anthropic training/citations) allowed: {'yes' if access['ClaudeBot'] else 'no'}.",
+        f"PerplexityBot (Perplexity AI answers) allowed: {'yes' if access['PerplexityBot'] else 'no'}.",
     ]
 
     return {
@@ -86,6 +104,8 @@ def check_ai_crawler_access(domain: str) -> dict:
         "oai_searchbot_allowed": access["OAI-SearchBot"],
         "gptbot_allowed": access["GPTBot"],
         "chatgpt_user_allowed": access["ChatGPT-User"],
+        "claudebot_allowed": access["ClaudeBot"],
+        "perplexitybot_allowed": access["PerplexityBot"],
         "evidence": evidence,
         "recommendations": recommendations_for(robots_found, access),
     }
@@ -122,10 +142,12 @@ def save_ai_crawler_access(connection, crawl_run_id: int, analysis: dict | None)
           oai_searchbot_allowed,
           gptbot_allowed,
           chatgpt_user_allowed,
+          claudebot_allowed,
+          perplexitybot_allowed,
           evidence_json,
           recommendations_json
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             crawl_run_id,
@@ -134,6 +156,8 @@ def save_ai_crawler_access(connection, crawl_run_id: int, analysis: dict | None)
             int(analysis["oai_searchbot_allowed"]),
             int(analysis["gptbot_allowed"]),
             int(analysis["chatgpt_user_allowed"]),
+            int(analysis["claudebot_allowed"]),
+            int(analysis["perplexitybot_allowed"]),
             json.dumps(analysis["evidence"]),
             json.dumps(analysis["recommendations"]),
         ),

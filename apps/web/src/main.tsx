@@ -222,6 +222,8 @@ type AiCrawlerAccess = {
   oai_searchbot_allowed: boolean;
   gptbot_allowed: boolean;
   chatgpt_user_allowed: boolean;
+  claudebot_allowed: boolean;
+  perplexitybot_allowed: boolean;
   evidence: string[];
   recommendations: string[];
   created_at: string;
@@ -1836,6 +1838,12 @@ function App() {
                         </span>
                         <span data-allowed={aiCrawlerAccess[project.id]!.chatgpt_user_allowed}>
                           ChatGPT-User {aiCrawlerAccess[project.id]!.chatgpt_user_allowed ? "allowed" : "blocked"}
+                        </span>
+                        <span data-allowed={aiCrawlerAccess[project.id]!.claudebot_allowed}>
+                          ClaudeBot {aiCrawlerAccess[project.id]!.claudebot_allowed ? "allowed" : "blocked"}
+                        </span>
+                        <span data-allowed={aiCrawlerAccess[project.id]!.perplexitybot_allowed}>
+                          PerplexityBot {aiCrawlerAccess[project.id]!.perplexitybot_allowed ? "allowed" : "blocked"}
                         </span>
                       </div>
                       <p>{aiCrawlerAccess[project.id]!.recommendations[0]}</p>

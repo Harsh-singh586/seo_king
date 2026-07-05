@@ -204,6 +204,8 @@ def serialize_ai_crawler_access(row) -> AiCrawlerAccess:
     data["oai_searchbot_allowed"] = bool(data["oai_searchbot_allowed"])
     data["gptbot_allowed"] = bool(data["gptbot_allowed"])
     data["chatgpt_user_allowed"] = bool(data["chatgpt_user_allowed"])
+    data["claudebot_allowed"] = bool(data["claudebot_allowed"])
+    data["perplexitybot_allowed"] = bool(data["perplexitybot_allowed"])
     data["evidence"] = load_json(data.pop("evidence_json"), [])
     data["recommendations"] = load_json(data.pop("recommendations_json"), [])
     return AiCrawlerAccess(**data)
