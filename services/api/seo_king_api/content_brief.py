@@ -22,6 +22,7 @@ TITLE_PREFIXES = (
     ("Create or update a page covering: ", "zero_coverage_topic"),
     ("Reinforce under-covered topic: ", "missing_entity"),
     ("Answer: ", "missing_question"),
+    ("Create an audience-specific landing page for: ", "audience_landing_page_gap"),
 )
 
 

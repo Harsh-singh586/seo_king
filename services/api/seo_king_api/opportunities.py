@@ -118,6 +118,19 @@ def build_topic_gap_opportunities(topic_research: dict | None) -> list[dict]:
                 "source_finding_type": "missing_question",
             }
         )
+    for gap in topic_research["audience_landing_page_gaps"]:
+        opportunities.append(
+            {
+                "task_type": "topic_gap",
+                "category": "content_gap",
+                "title": f"Create an audience-specific landing page for: {gap['topic']}",
+                "impact": "medium",
+                "effort": "high",
+                "evidence": gap["reason"],
+                "target_url": "",
+                "source_finding_type": "audience_landing_page_gap",
+            }
+        )
     return opportunities
 
 

@@ -42,7 +42,7 @@ Issue types:
 | SEO-10 | Epic | Reports, exports, and Obsidian workflow | P2 | In Progress |
 | SEO-11 | Epic | AI article generation (E-E-A-T guided) | P2 | Done |
 | SEO-12 | Epic | Quick-win topic discovery (Search Console) and title generation | P2 | Done |
-| SEO-13 | Epic | Content architecture gaps (audience landing pages, funnel topic ideation) | P2 | Backlog |
+| SEO-13 | Epic | Content architecture gaps (audience landing pages, funnel topic ideation) | P2 | In Progress |
 
 ## MVP Epics and Stories
 
@@ -344,7 +344,7 @@ how-to/objection/comparison topics itself, which is what the guide's example blo
 
 | Key | Type | Summary | Priority | Status |
 | --- | --- | --- | --- | --- |
-| SEO-131 | Story | Add `target_audiences` project field and audience x service gap detection | P2 | Backlog |
+| SEO-131 | Story | Add `target_audiences` project field and audience x service gap detection | P2 | Done |
 | SEO-132 | Task | Add `landing_page` purpose classification and expected-question template | P2 | Backlog |
 | SEO-133 | Story | Generate funnel-stage blog topic ideas (pain-point/how-to/objection/comparison) | P2 | Backlog |
 
@@ -361,6 +361,18 @@ Acceptance criteria:
 - Topic ideation (not just title generation) can produce pain-point, how-to, objection-handling,
   and comparison topic candidates grounded in the project's real services/locations/audiences via
   the existing OpenAI pipeline - reusing it rather than building a separate generation system.
+
+SEO-131 implementation notes: `target_audiences` added as a fourth project dimension (same
+newline-separated shape as `services`/`target_locations`). Gap detection (`audience_service_gaps`
+in `topic_research.py`) is scoped to declared audiences x already-covered services only (not every
+declared service) - a covered service is proof the business already ranks for it, so a missing
+audience pairing is a real "tailor an existing winner to a vertical" gap rather than speculative
+combinatorial noise; total gaps additionally capped at `MAX_AUDIENCE_GAPS = 20`. Surfaced as its
+own `audience_landing_page_gaps` list (distinct from `zero_coverage_topics`) and its own
+`audience_landing_page_gap` opportunity/source-finding type. `content_brief.py`'s `TITLE_PREFIXES`
+got a matching entry so `extract_topic()` parses these titles correctly today; `classify_new_page()`
+still falls through to the generic `article`/`informational` default for this kind - giving it a
+real `landing_page` purpose is SEO-132's job, not done here.
 
 ## Initial Sprint 1
 

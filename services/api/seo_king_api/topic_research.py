@@ -1,7 +1,9 @@
 import json
 from collections import Counter
 
+from .audit import is_auditable_html_page
 from .database import split_lines
+from .entity_analysis import matched_values, page_text
 
 
 def load_json(value: str, fallback):
@@ -13,14 +15,19 @@ def load_json(value: str, fallback):
         return fallback
 
 
-def zero_coverage_topics(project, entity_rows) -> list[dict]:
-    declared_services = split_lines(project["services"])
-    declared_locations = split_lines(project["target_locations"])
+def covered_services_and_locations(entity_rows) -> tuple[set[str], set[str]]:
     covered_services: set[str] = set()
     covered_locations: set[str] = set()
     for row in entity_rows:
         covered_services.update(load_json(row["matched_services_json"], []))
         covered_locations.update(load_json(row["matched_locations_json"], []))
+    return covered_services, covered_locations
+
+
+def zero_coverage_topics(project, entity_rows) -> list[dict]:
+    declared_services = split_lines(project["services"])
+    declared_locations = split_lines(project["target_locations"])
+    covered_services, covered_locations = covered_services_and_locations(entity_rows)
 
     gaps = []
     for service in declared_services:
@@ -41,6 +48,42 @@ def zero_coverage_topics(project, entity_rows) -> list[dict]:
                     "reason": "No crawled page mentions this declared location.",
                 }
             )
+    return gaps
+
+
+MAX_AUDIENCE_GAPS = 20
+
+
+def audience_service_gaps(project, pages, covered_services: set[str], limit: int = MAX_AUDIENCE_GAPS) -> list[dict]:
+    # Scoped to declared audiences x already-covered services only (not every
+    # declared service) - covered_services is proof the business already ranks
+    # for that service, so a missing audience pairing is a real "tailor an
+    # existing winner to a vertical" gap, not speculative combinatorial noise.
+    declared_audiences = split_lines(project["target_audiences"])
+    if not declared_audiences or not covered_services:
+        return []
+
+    page_texts = [page_text(page) for page in pages if is_auditable_html_page(page)]
+
+    gaps = []
+    for service in sorted(covered_services):
+        for audience in declared_audiences:
+            has_landing_page = any(
+                matched_values([service], text) and matched_values([audience], text) for text in page_texts
+            )
+            if not has_landing_page:
+                gaps.append(
+                    {
+                        "topic": f"{service} for {audience}",
+                        "topic_type": "audience_landing_page",
+                        "reason": (
+                            f"'{service}' is covered on the site but no page targets it for the "
+                            f"'{audience}' audience specifically."
+                        ),
+                    }
+                )
+                if len(gaps) >= limit:
+                    return gaps
     return gaps
 
 
@@ -113,11 +156,17 @@ def analyze_topic_research_for_run(connection, crawl_run_id: int) -> dict | None
         "SELECT * FROM page_faq_analysis WHERE crawl_run_id = ?",
         (crawl_run_id,),
     ).fetchall()
+    pages = connection.execute(
+        "SELECT * FROM crawl_pages WHERE crawl_run_id = ?",
+        (crawl_run_id,),
+    ).fetchall()
 
     zero_coverage = zero_coverage_topics(project, entity_rows)
     exclude = {item["topic"] for item in zero_coverage}
     missing_entities = aggregated_missing_entities(entity_rows, exclude)
     missing_questions = aggregated_missing_questions(faq_rows)
+    covered_services, _ = covered_services_and_locations(entity_rows)
+    audience_gaps = audience_service_gaps(project, pages, covered_services)
 
     evidence = [
         f"{len(entity_rows)} page(s) analyzed for entity coverage.",
@@ -125,6 +174,7 @@ def analyze_topic_research_for_run(connection, crawl_run_id: int) -> dict | None
         f"{len(zero_coverage)} declared service/location term(s) with zero page coverage.",
         f"{len(missing_entities)} recurring under-covered entity term(s) found.",
         f"{len(missing_questions)} recurring uncovered question(s) found.",
+        f"{len(audience_gaps)} audience-specific landing page gap(s) found.",
     ]
 
     return {
@@ -133,6 +183,7 @@ def analyze_topic_research_for_run(connection, crawl_run_id: int) -> dict | None
         "zero_coverage_topics": zero_coverage,
         "missing_entities": missing_entities,
         "missing_questions": missing_questions,
+        "audience_landing_page_gaps": audience_gaps,
         "evidence": evidence,
         "recommendations": recommendations_for(zero_coverage, missing_entities, missing_questions),
     }

@@ -22,6 +22,7 @@ type Project = {
   target_locations: string[];
   services: string[];
   competitors: string[];
+  target_audiences: string[];
   verified_facts: string;
   author_name: string;
   author_bio: string;
@@ -36,6 +37,7 @@ type ProjectForm = {
   target_locations: string;
   services: string;
   competitors: string;
+  target_audiences: string;
   verified_facts: string;
   author_name: string;
   author_bio: string;
@@ -262,6 +264,7 @@ type TopicResearch = {
   zero_coverage_topics: ZeroCoverageTopic[];
   missing_entities: TopicGap[];
   missing_questions: QuestionGap[];
+  audience_landing_page_gaps: ZeroCoverageTopic[];
   evidence: string[];
   recommendations: string[];
 };
@@ -522,6 +525,7 @@ const emptyForm: ProjectForm = {
   target_locations: "",
   services: "",
   competitors: "",
+  target_audiences: "",
   verified_facts: "",
   author_name: "",
   author_bio: ""
@@ -1031,6 +1035,7 @@ function App() {
           target_locations: splitTextarea(form.target_locations),
           services: splitTextarea(form.services),
           competitors: splitTextarea(form.competitors),
+          target_audiences: splitTextarea(form.target_audiences),
           verified_facts: form.verified_facts.trim(),
           author_name: form.author_name.trim(),
           author_bio: form.author_bio.trim()
@@ -1073,6 +1078,7 @@ function App() {
           target_locations: project.target_locations,
           services: project.services,
           competitors: project.competitors,
+          target_audiences: project.target_audiences,
           verified_facts: factsForm.verified_facts.trim(),
           author_name: factsForm.author_name.trim(),
           author_bio: factsForm.author_bio.trim()
@@ -1385,6 +1391,20 @@ function App() {
                 />
               </label>
               <label>
+                <span>Target Audiences / Verticals (optional)</span>
+                <textarea
+                  value={form.target_audiences}
+                  onChange={(event) => setForm({ ...form, target_audiences: event.target.value })}
+                  placeholder={"Salons\nDental Clinics"}
+                  rows={3}
+                />
+                <small className="field-hint">
+                  Distinct from services and locations - lets gap detection flag a missing
+                  audience-specific landing page (e.g. "Website Design for Salons") for a service
+                  you already cover.
+                </small>
+              </label>
+              <label>
                 <span>Verified Facts (real pricing, years in business, certifications)</span>
                 <textarea
                   value={form.verified_facts}
@@ -1456,6 +1476,10 @@ function App() {
                     <div>
                       <dt>Competitors</dt>
                       <dd>{project.competitors.length || "None"}</dd>
+                    </div>
+                    <div>
+                      <dt>Audiences</dt>
+                      <dd>{project.target_audiences.length || "None"}</dd>
                     </div>
                   </dl>
                   {editingFactsProjectId === project.id ? (
@@ -1809,14 +1833,16 @@ function App() {
                   {topicResearch[project.id] &&
                   (topicResearch[project.id]!.zero_coverage_topics.length ||
                     topicResearch[project.id]!.missing_entities.length ||
-                    topicResearch[project.id]!.missing_questions.length) ? (
+                    topicResearch[project.id]!.missing_questions.length ||
+                    topicResearch[project.id]!.audience_landing_page_gaps.length) ? (
                     <div className="topic-research">
                       <div className="section-label">
                         <strong>Topic &amp; Question Gaps</strong>
                         <span>
                           {topicResearch[project.id]!.zero_coverage_topics.length +
                             topicResearch[project.id]!.missing_entities.length +
-                            topicResearch[project.id]!.missing_questions.length}
+                            topicResearch[project.id]!.missing_questions.length +
+                            topicResearch[project.id]!.audience_landing_page_gaps.length}
                         </span>
                       </div>
                       {topicResearch[project.id]!.zero_coverage_topics.length ? (
@@ -1874,6 +1900,40 @@ function App() {
                                 {gap.question} — missing on {gap.missing_page_count}/{gap.total_pages} pages
                               </li>
                             ))}
+                          </ul>
+                        </div>
+                      ) : null}
+                      {topicResearch[project.id]!.audience_landing_page_gaps.length ? (
+                        <div className="topic-gap-group">
+                          <strong>Missing audience-specific landing pages</strong>
+                          <ul>
+                            {topicResearch[project.id]!.audience_landing_page_gaps.map((gap) => {
+                              const titleKey = `gap-${project.id}-${gap.topic}`;
+                              return (
+                                <li key={gap.topic}>
+                                  <div className="topic-gap-row">
+                                    <span>
+                                      {gap.topic} <span className="topic-gap-type">{gap.topic_type}</span>
+                                    </span>
+                                    <button
+                                      className="brief-button"
+                                      disabled={titleLoading === titleKey}
+                                      onClick={() => handleSuggestTitles(project.id, titleKey, gap.topic)}
+                                      type="button"
+                                    >
+                                      {titleLoading === titleKey ? "Generating..." : "Suggest Titles"}
+                                    </button>
+                                  </div>
+                                  {titleSuggestions[titleKey]?.length ? (
+                                    <ul className="gsc-titles">
+                                      {titleSuggestions[titleKey].map((title, index) => (
+                                        <li key={index}>{title}</li>
+                                      ))}
+                                    </ul>
+                                  ) : null}
+                                </li>
+                              );
+                            })}
                           </ul>
                         </div>
                       ) : null}

@@ -84,6 +84,7 @@ def serialize_project(row) -> Project:
     data["target_locations"] = split_lines(data.pop("target_locations"))
     data["services"] = split_lines(data.pop("services"))
     data["competitors"] = split_lines(data.pop("competitors"))
+    data["target_audiences"] = split_lines(data.pop("target_audiences"))
     return Project(**data)
 
 
@@ -317,9 +318,10 @@ def create_project(payload: ProjectCreate) -> Project:
               competitors,
               verified_facts,
               author_name,
-              author_bio
+              author_bio,
+              target_audiences
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 payload.name,
@@ -331,6 +333,7 @@ def create_project(payload: ProjectCreate) -> Project:
                 payload.verified_facts,
                 payload.author_name,
                 payload.author_bio,
+                join_lines(payload.target_audiences),
             ),
         )
         connection.commit()
@@ -352,7 +355,7 @@ def update_project(project_id: int, payload: ProjectCreate) -> Project:
             UPDATE projects
             SET name = ?, domain = ?, business_description = ?, target_locations = ?,
                 services = ?, competitors = ?, verified_facts = ?, author_name = ?, author_bio = ?,
-                updated_at = CURRENT_TIMESTAMP
+                target_audiences = ?, updated_at = CURRENT_TIMESTAMP
             WHERE id = ?
             """,
             (
@@ -365,6 +368,7 @@ def update_project(project_id: int, payload: ProjectCreate) -> Project:
                 payload.verified_facts,
                 payload.author_name,
                 payload.author_bio,
+                join_lines(payload.target_audiences),
                 project_id,
             ),
         )

@@ -10,6 +10,10 @@ class ProjectCreate(BaseModel):
     target_locations: list[str] = Field(default_factory=list)
     services: list[str] = Field(default_factory=list)
     competitors: list[str] = Field(default_factory=list)
+    # Audience/vertical names (e.g. "salons", "dental clinics") the business
+    # tailors its services to, so topic_research can detect the "service x
+    # audience" page gap (SEO-131) distinct from plain service/location gaps.
+    target_audiences: list[str] = Field(default_factory=list)
     # Real, verifiable facts (pricing, years in business, certifications) fed
     # into article generation as ground truth instead of letting the model
     # invent specifics. Author fields are appended as a fixed byline, not
@@ -262,6 +266,7 @@ class TopicResearch(BaseModel):
     zero_coverage_topics: list[ZeroCoverageTopic]
     missing_entities: list[TopicGap]
     missing_questions: list[QuestionGap]
+    audience_landing_page_gaps: list[ZeroCoverageTopic]
     evidence: list[str]
     recommendations: list[str]
 

@@ -306,6 +306,10 @@ MIGRATIONS: tuple[tuple[str, str, str], ...] = (
     ("generated_articles", "meta_description", "TEXT NOT NULL DEFAULT ''"),
     ("generated_articles", "schema_markup", "TEXT NOT NULL DEFAULT ''"),
     ("generated_articles", "status", "TEXT NOT NULL DEFAULT 'draft'"),
+    # Newline-separated audience/vertical names (e.g. "salons", "dental clinics"),
+    # same shape as services/target_locations, so topic_research can detect the
+    # missing "service tailored to audience" page type (SEO-131).
+    ("projects", "target_audiences", "TEXT NOT NULL DEFAULT ''"),
 )
 
 
