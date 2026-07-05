@@ -12,8 +12,13 @@ TITLE_SYSTEM_PROMPT = (
     "You generate blog article title options for a real local business's SEO/AEO content. Titles "
     "must be specific to the given topic/query and business, natural-sounding (not clickbait), "
     "include the core keyword phrase naturally, and stay under 60 characters where possible for "
-    "search snippet display. Return exactly {count} titles as a plain numbered list, one per line, "
-    "with no extra commentary."
+    "search snippet display. Lead with the concrete outcome or result the reader wants, not the "
+    "feature or service name - if the topic names an audience or vertical (e.g. 'GBP for Salons'), "
+    "name that audience explicitly in the title rather than only the generic service. Prefer this "
+    "outcome-first, audience-specific style: 'How to Get More Patients for Your Dental Clinic' "
+    "(states the result: more patients, for a named audience: dental clinics) over a feature-first "
+    "phrasing like 'Dental Clinic SEO Services Overview'. Return exactly {count} titles as a plain "
+    "numbered list, one per line, with no extra commentary."
 )
 
 FUNNEL_STAGES = ("pain_point", "how_to", "objection", "comparison")
