@@ -3,6 +3,7 @@ import re
 import httpx
 
 from .content_brief import generate_brief
+from .database import split_lines
 from .schema_markup import build_schema_markup
 
 OPENAI_CHAT_COMPLETIONS_URL = "https://api.openai.com/v1/chat/completions"
@@ -13,6 +14,29 @@ TITLE_SYSTEM_PROMPT = (
     "include the core keyword phrase naturally, and stay under 60 characters where possible for "
     "search snippet display. Return exactly {count} titles as a plain numbered list, one per line, "
     "with no extra commentary."
+)
+
+FUNNEL_STAGES = ("pain_point", "how_to", "objection", "comparison")
+FUNNEL_STAGE_LABELS = {
+    "pain_point": "PAIN_POINT",
+    "how_to": "HOW_TO",
+    "objection": "OBJECTION",
+    "comparison": "COMPARISON",
+}
+
+FUNNEL_TOPIC_SYSTEM_PROMPT = (
+    "You generate blog topic ideas (not full articles, just topic/headline concepts) for a real "
+    "local business's content calendar, across four funnel stages:\n"
+    "PAIN_POINT - a topic naming a specific frustration or problem the target audience has, before "
+    "they know the business's services are the solution (e.g. 'How to Get More Patients for Your "
+    "Dental Clinic').\n"
+    "HOW_TO - a practical how-to/guide topic related to the business's services.\n"
+    "OBJECTION - a topic addressing a common hesitation or doubt a prospect has before buying.\n"
+    "COMPARISON - a topic comparing options, approaches, or alternatives the audience is weighing.\n"
+    "Ground every topic in the specific services, locations, and audiences/verticals given below - "
+    "do not invent services, locations, or audiences that are not listed. Return exactly {count} "
+    "topics per stage as plain lines in the exact format 'STAGE_LABEL: topic text', with no numbering, "
+    "headers, or extra commentary."
 )
 
 META_SYSTEM_PROMPT = (
@@ -148,6 +172,37 @@ def generate_title_suggestions(topic: str, project, settings, count: int = 8) ->
         if cleaned:
             titles.append(cleaned)
     return titles[:count]
+
+
+def generate_funnel_topic_ideas(project, settings, count_per_stage: int = 3) -> list[dict]:
+    prompt = (
+        f"Business name: {project['name']}\n"
+        f"Business description: {project['business_description'] or 'Not provided.'}\n"
+        f"Services: {', '.join(split_lines(project['services'])) or 'Not provided.'}\n"
+        f"Locations served: {', '.join(split_lines(project['target_locations'])) or 'Not provided.'}\n"
+        f"Audiences/verticals: {', '.join(split_lines(project['target_audiences'])) or 'Not provided.'}\n\n"
+        f"Generate {count_per_stage} topic ideas for each of the four funnel stages."
+    )
+    content = call_openai_chat(
+        [
+            {"role": "system", "content": FUNNEL_TOPIC_SYSTEM_PROMPT.format(count=count_per_stage)},
+            {"role": "user", "content": prompt},
+        ],
+        settings,
+        temperature=0.8,
+    )
+    label_to_stage = {label: stage for stage, label in FUNNEL_STAGE_LABELS.items()}
+    ideas = []
+    for line in content.splitlines():
+        stripped = re.sub(r"^\s*(\d+[.)]|-)\s*", "", line.strip()).strip()
+        if ":" not in stripped:
+            continue
+        label, _, topic = stripped.partition(":")
+        stage = label_to_stage.get(label.strip().upper())
+        topic = topic.strip()
+        if stage and topic:
+            ideas.append({"stage": stage, "topic": topic})
+    return ideas
 
 
 def generate_meta_tags(brief: dict, project, settings) -> tuple[str, str]:

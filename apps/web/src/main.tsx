@@ -269,6 +269,22 @@ type TopicResearch = {
   recommendations: string[];
 };
 
+type FunnelTopicIdea = {
+  stage: string;
+  topic: string;
+};
+
+type FunnelTopicIdeasResponse = {
+  ideas: FunnelTopicIdea[];
+};
+
+const FUNNEL_STAGE_LABELS: Record<string, string> = {
+  pain_point: "Pain Point",
+  how_to: "How-To",
+  objection: "Objection",
+  comparison: "Comparison"
+};
+
 type Opportunity = {
   task_type: string;
   category: string;
@@ -733,6 +749,15 @@ async function suggestTitles(projectId: number, topic: string) {
   return ((await response.json()) as { topic: string; titles: string[] }).titles;
 }
 
+async function fetchFunnelTopicIdeas(projectId: number) {
+  const response = await fetch(`/api/projects/${projectId}/funnel-topic-ideas`, { method: "POST" });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.detail ?? "Could not generate funnel topic ideas");
+  }
+  return ((await response.json()) as FunnelTopicIdeasResponse).ideas;
+}
+
 async function updateTaskStatus(taskId: number, status: string) {
   const response = await fetch(`/api/tasks/${taskId}/status`, {
     method: "PATCH",
@@ -778,6 +803,8 @@ function App() {
   const [gscKeywords, setGscKeywords] = useState<Record<number, GscStrikingDistanceKeyword[]>>({});
   const [gscSyncing, setGscSyncing] = useState<number | null>(null);
   const [gscMessage, setGscMessage] = useState<string | null>(null);
+  const [funnelTopicIdeas, setFunnelTopicIdeas] = useState<Record<number, FunnelTopicIdea[]>>({});
+  const [funnelIdeasLoading, setFunnelIdeasLoading] = useState<number | null>(null);
   const [editingFactsProjectId, setEditingFactsProjectId] = useState<number | null>(null);
   const [factsForm, setFactsForm] = useState<{ verified_facts: string; author_name: string; author_bio: string }>({
     verified_facts: "",
@@ -1262,6 +1289,18 @@ function App() {
       setError(caught instanceof Error ? caught.message : "Could not generate title suggestions");
     } finally {
       setTitleLoading(null);
+    }
+  }
+
+  async function handleGenerateFunnelIdeas(projectId: number) {
+    setFunnelIdeasLoading(projectId);
+    try {
+      const ideas = await fetchFunnelTopicIdeas(projectId);
+      setFunnelTopicIdeas((current) => ({ ...current, [projectId]: ideas }));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not generate funnel topic ideas");
+    } finally {
+      setFunnelIdeasLoading(null);
     }
   }
 
@@ -1940,6 +1979,36 @@ function App() {
                       <p>{topicResearch[project.id]!.recommendations[0]}</p>
                     </div>
                   ) : null}
+                  <div className="topic-research">
+                    <div className="section-label">
+                      <strong>Funnel-Stage Topic Ideas</strong>
+                      <button
+                        className="brief-button"
+                        disabled={funnelIdeasLoading === project.id}
+                        onClick={() => handleGenerateFunnelIdeas(project.id)}
+                        type="button"
+                      >
+                        {funnelIdeasLoading === project.id ? "Generating..." : "Generate Ideas"}
+                      </button>
+                    </div>
+                    {funnelTopicIdeas[project.id]?.length ? (
+                      <ul>
+                        {funnelTopicIdeas[project.id].map((idea, index) => (
+                          <li key={index}>
+                            <span className="topic-gap-type">
+                              {FUNNEL_STAGE_LABELS[idea.stage] ?? idea.stage}
+                            </span>{" "}
+                            {idea.topic}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="empty-state">
+                        Generate pain-point, how-to, objection, and comparison blog topic ideas
+                        grounded in this project's services, locations, and audiences.
+                      </p>
+                    )}
+                  </div>
                   {opportunities[project.id]?.length ? (
                     <div className="opportunity-list">
                       <div className="section-label">

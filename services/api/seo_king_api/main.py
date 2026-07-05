@@ -11,6 +11,7 @@ from .content_analysis import analyze_page_content, save_page_content_analysis
 from .article_generation import (
     ArticleGenerationError,
     generate_and_save_article,
+    generate_funnel_topic_ideas,
     generate_title_suggestions,
     get_generated_article,
     update_article_status,
@@ -32,6 +33,7 @@ from .models import (
     CrawlRunCreate,
     DetectedFact,
     ExecutionPlan,
+    FunnelTopicIdeasResponse,
     GeneratedArticle,
     GscAuthUrl,
     GscStatus,
@@ -919,6 +921,19 @@ def post_title_suggestions(project_id: int, payload: TitleSuggestionRequest) -> 
         except ArticleGenerationError as exc:
             raise HTTPException(status_code=502, detail=str(exc))
     return TitleSuggestionResponse(topic=payload.topic, titles=titles)
+
+
+@app.post("/projects/{project_id}/funnel-topic-ideas", response_model=FunnelTopicIdeasResponse)
+def post_funnel_topic_ideas(project_id: int) -> FunnelTopicIdeasResponse:
+    with connect(settings.database_path) as connection:
+        project = connection.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if project is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+        try:
+            ideas = generate_funnel_topic_ideas(project, settings)
+        except ArticleGenerationError as exc:
+            raise HTTPException(status_code=502, detail=str(exc))
+    return FunnelTopicIdeasResponse(ideas=ideas)
 
 
 @app.get("/tasks/{task_id}/brief.md")

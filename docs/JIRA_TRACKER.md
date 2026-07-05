@@ -42,7 +42,7 @@ Issue types:
 | SEO-10 | Epic | Reports, exports, and Obsidian workflow | P2 | In Progress |
 | SEO-11 | Epic | AI article generation (E-E-A-T guided) | P2 | Done |
 | SEO-12 | Epic | Quick-win topic discovery (Search Console) and title generation | P2 | Done |
-| SEO-13 | Epic | Content architecture gaps (audience landing pages, funnel topic ideation) | P2 | In Progress |
+| SEO-13 | Epic | Content architecture gaps (audience landing pages, funnel topic ideation) | P2 | Done |
 
 ## MVP Epics and Stories
 
@@ -346,7 +346,7 @@ how-to/objection/comparison topics itself, which is what the guide's example blo
 | --- | --- | --- | --- | --- |
 | SEO-131 | Story | Add `target_audiences` project field and audience x service gap detection | P2 | Done |
 | SEO-132 | Task | Add `landing_page` purpose classification and expected-question template | P2 | Done |
-| SEO-133 | Story | Generate funnel-stage blog topic ideas (pain-point/how-to/objection/comparison) | P2 | Backlog |
+| SEO-133 | Story | Generate funnel-stage blog topic ideas (pain-point/how-to/objection/comparison) | P2 | Done |
 
 Acceptance criteria:
 
@@ -385,6 +385,16 @@ present, same as every other purpose). Deliberately did **not** touch `content_a
 "landing_page" keyword pattern there risks misclassifying existing, correctly-working service pages
 retroactively, and the ticket's acceptance criteria is scoped to content-brief generation for new
 pages, not re-classifying old ones.
+
+SEO-133 implementation notes: `generate_funnel_topic_ideas()` in `article_generation.py` reuses the
+existing `call_openai_chat()` pipeline (no new generation system) with a new
+`FUNNEL_TOPIC_SYSTEM_PROMPT` that asks for a fixed number of topics per funnel stage
+(`pain_point`/`how_to`/`objection`/`comparison`) in a `STAGE_LABEL: topic text` line format, grounded
+explicitly in the project's real services/target_locations/target_audiences (with an instruction not
+to invent ones not listed) - the same grounding discipline as `verified_facts` for full articles.
+Exposed via `POST /projects/{id}/funnel-topic-ideas` (on-demand generation, not persisted - same
+"compute on request" shape as `title-suggestions`) and a "Generate Ideas" button in the Opportunities
+tab.
 
 ## Initial Sprint 1
 

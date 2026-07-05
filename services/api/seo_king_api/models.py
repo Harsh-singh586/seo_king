@@ -430,6 +430,15 @@ class TitleSuggestionResponse(BaseModel):
     titles: list[str]
 
 
+class FunnelTopicIdea(BaseModel):
+    stage: str
+    topic: str
+
+
+class FunnelTopicIdeasResponse(BaseModel):
+    ideas: list[FunnelTopicIdea]
+
+
 class GscStatus(BaseModel):
     connected: bool
     site_url: str | None = None
