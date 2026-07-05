@@ -2477,6 +2477,9 @@ function App() {
                           <a className="brief-export" href={`/api/projects/${project.id}/report.md`}>
                             Export Markdown
                           </a>
+                          <a className="brief-export" href={`/api/projects/${project.id}/llms.txt`}>
+                            Export llms.txt
+                          </a>
                         </span>
                       </div>
                       {reports[project.id]!.has_crawl_data ? (

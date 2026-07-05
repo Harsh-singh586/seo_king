@@ -434,6 +434,21 @@ class TitleSuggestionResponse(BaseModel):
     titles: list[str]
 
 
+class LlmsTxtPage(BaseModel):
+    url: str
+    title: str
+    description: str
+    citation_score: int
+
+
+class LlmsTxtResult(BaseModel):
+    project_id: int
+    project_name: str
+    domain: str
+    crawl_run_id: int | None
+    pages: list[LlmsTxtPage]
+
+
 class FunnelTopicIdea(BaseModel):
     stage: str
     topic: str

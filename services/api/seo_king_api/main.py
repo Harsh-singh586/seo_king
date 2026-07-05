@@ -38,6 +38,7 @@ from .models import (
     GscAuthUrl,
     GscStatus,
     GscStrikingDistanceKeyword,
+    LlmsTxtResult,
     Opportunity,
     OpportunityTask,
     PageAnswerAnalysis,
@@ -57,6 +58,7 @@ from .models import (
 )
 from .execution_plan import analyze_execution_plan_for_project, analyze_execution_plan_for_run
 from .facts_extraction import analyze_detected_facts_for_project, analyze_detected_facts_for_run
+from .llms_txt import build_llms_txt, render_llms_txt
 from .gsc_integration import (
     GscError,
     build_auth_url,
@@ -839,6 +841,28 @@ def get_project_report_html(project_id: int) -> Response:
     if report is None:
         raise HTTPException(status_code=404, detail="Project not found")
     return Response(content=render_report_html(report), media_type="text/html")
+
+
+@app.get("/projects/{project_id}/llms-txt", response_model=LlmsTxtResult)
+def get_project_llms_txt(project_id: int) -> LlmsTxtResult:
+    with connect(settings.database_path) as connection:
+        result = build_llms_txt(connection, project_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+    return LlmsTxtResult(**result)
+
+
+@app.get("/projects/{project_id}/llms.txt")
+def get_project_llms_txt_file(project_id: int) -> Response:
+    with connect(settings.database_path) as connection:
+        result = build_llms_txt(connection, project_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+    return Response(
+        content=render_llms_txt(result),
+        media_type="text/plain",
+        headers={"Content-Disposition": 'attachment; filename="llms.txt"'},
+    )
 
 
 @app.get("/projects/{project_id}/gsc/auth-url", response_model=GscAuthUrl)

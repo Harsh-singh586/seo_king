@@ -163,7 +163,7 @@ Evaluate whether pages are useful, answer-ready, entity-clear, and suitable for 
 | SEO-56 | Story | Check AI crawler access recommendations | P2 | Done |
 | SEO-57 | Story | Keyword and topic research from intent, entities, and questions | P1 | Done |
 | SEO-58 | Task | Expand AI crawler access check to ClaudeBot and PerplexityBot | P2 | Done |
-| SEO-59 | Story | Generate `llms.txt` listing citation-worthy pages | P2 | Backlog |
+| SEO-59 | Story | Generate `llms.txt` listing citation-worthy pages | P2 | Done |
 
 Acceptance criteria:
 
@@ -183,6 +183,16 @@ OpenAI bots to five, adding `ClaudeBot` (Anthropic) and `PerplexityBot`. `access
 DB/model plumbing already iterated generically over `AI_CRAWLERS`/a fixed dict, so most of the
 change was additive (new migration columns, model fields, evidence lines, and two new
 `recommendations_for()` branches) rather than restructuring existing logic.
+
+SEO-59 implementation notes: new `llms_txt.py`, following the "compute live, no new table" pattern
+(like `topic_research.py`/`project_report.py`) rather than persisting a generated file.
+`citation_worthy_pages()` scores each page as the average of whichever per-page analyses already
+ran for it (`entity_score`, `evidence_score`, `answer_score`, `faq_score` - no new scoring model
+needed, since these four already independently signal "an AI engine could confidently cite this
+page"), keeps only pages scoring >=50, sorts descending, and caps at 20. Exposed via
+`GET /projects/{id}/llms-txt` (JSON) and `GET /projects/{id}/llms.txt` (downloadable, matching the
+existing `report.md`/`report.html` export pattern) with an "Export llms.txt" link next to the
+existing report exports.
 
 ### SEO-6: SEO Knowledge Graph and Visualization
 
