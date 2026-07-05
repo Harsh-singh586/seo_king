@@ -345,7 +345,7 @@ how-to/objection/comparison topics itself, which is what the guide's example blo
 | Key | Type | Summary | Priority | Status |
 | --- | --- | --- | --- | --- |
 | SEO-131 | Story | Add `target_audiences` project field and audience x service gap detection | P2 | Done |
-| SEO-132 | Task | Add `landing_page` purpose classification and expected-question template | P2 | Backlog |
+| SEO-132 | Task | Add `landing_page` purpose classification and expected-question template | P2 | Done |
 | SEO-133 | Story | Generate funnel-stage blog topic ideas (pain-point/how-to/objection/comparison) | P2 | Backlog |
 
 Acceptance criteria:
@@ -373,6 +373,18 @@ own `audience_landing_page_gaps` list (distinct from `zero_coverage_topics`) and
 got a matching entry so `extract_topic()` parses these titles correctly today; `classify_new_page()`
 still falls through to the generic `article`/`informational` default for this kind - giving it a
 real `landing_page` purpose is SEO-132's job, not done here.
+
+SEO-132 implementation notes: `classify_new_page()` now returns `("landing_page", "commercial")`
+for the `audience_landing_page_gap` kind. Added a `landing_page` entry to `EXPECTED_BY_PURPOSE` in
+`faq_analysis.py` with its own 4-question template (pain points, differentiation, social proof,
+CTA) - distinct wording from `service_page`'s what/cost/when/how-long questions, per the acceptance
+criteria. `SCHEMA_BY_PURPOSE` gained a matching `landing_page: [Service, Organization]` entry
+(FAQPage gets appended automatically by `schema_recommendations_for` once >=2 questions are
+present, same as every other purpose). Deliberately did **not** touch `content_analysis.py`'s
+`PURPOSE_PATTERNS` (the classifier for already-crawled real pages) - adding an ambiguous
+"landing_page" keyword pattern there risks misclassifying existing, correctly-working service pages
+retroactively, and the ticket's acceptance criteria is scoped to content-brief generation for new
+pages, not re-classifying old ones.
 
 ## Initial Sprint 1
 

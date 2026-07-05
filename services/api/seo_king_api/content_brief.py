@@ -6,6 +6,7 @@ from .faq_analysis import expected_questions_for
 
 SCHEMA_BY_PURPOSE = {
     "service_page": ["Service", "Organization"],
+    "landing_page": ["Service", "Organization"],
     "location_page": ["LocalBusiness"],
     "product_page": ["Product"],
     "faq": ["FAQPage"],
@@ -36,6 +37,8 @@ def extract_topic(title: str) -> tuple[str, str]:
 def classify_new_page(topic: str, kind: str, project) -> tuple[str, str]:
     if kind == "missing_question":
         return "article", "informational"
+    if kind == "audience_landing_page_gap":
+        return "landing_page", "commercial"
     if topic in split_lines(project["services"]):
         return "service_page", "commercial"
     if topic in split_lines(project["target_locations"]):

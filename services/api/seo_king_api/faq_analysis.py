@@ -42,6 +42,16 @@ EXPECTED_BY_PURPOSE = {
         "Why should someone trust this business?",
         "How can someone get started?",
     ),
+    # Distinct from service_page: a landing page targets one audience/vertical
+    # for a service already offered elsewhere, so it needs its own pain-point/
+    # differentiation/social-proof/CTA structure rather than the generic
+    # what/cost/when/how-long service questions.
+    "landing_page": (
+        "What pain points does this solve for this audience?",
+        "How is this different from other options this audience has tried?",
+        "What proof shows this works for this audience?",
+        "What should this audience do next?",
+    ),
 }
 EXPECTED_BY_INTENT = {
     "informational": (
