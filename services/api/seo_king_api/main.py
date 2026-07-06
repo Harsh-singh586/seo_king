@@ -22,6 +22,7 @@ from .database import connect, initialize_database, join_lines, row_to_dict, spl
 from .entity_analysis import analyze_entity_clarity, save_entity_clarity
 from .evidence_analysis import analyze_evidence, save_evidence_analysis
 from .faq_analysis import analyze_faq_coverage, save_faq_coverage
+from .llm_page_analysis import clear_cache_for_run
 from .models import (
     AiCrawlerAccess,
     ArticleStatusUpdate,
@@ -402,14 +403,19 @@ def create_crawl_run(project_id: int, payload: CrawlRunCreate) -> CrawlRun:
         findings = analyze_audit_findings(connection, crawl_run_id)
         findings.extend(build_search_bot_findings(search_bot_access))
         save_audit_findings(connection, crawl_run_id, findings)
-        content_analyses = analyze_page_content(connection, crawl_run_id)
-        save_page_content_analysis(connection, crawl_run_id, content_analyses)
-        answer_analyses = analyze_answer_readiness(connection, crawl_run_id)
-        save_answer_readiness(connection, crawl_run_id, answer_analyses)
-        faq_analyses = analyze_faq_coverage(connection, crawl_run_id)
-        save_faq_coverage(connection, crawl_run_id, faq_analyses)
-        entity_analyses = analyze_entity_clarity(connection, crawl_run_id)
-        save_entity_clarity(connection, crawl_run_id, entity_analyses)
+        try:
+            content_analyses = analyze_page_content(connection, crawl_run_id, settings)
+            save_page_content_analysis(connection, crawl_run_id, content_analyses)
+            answer_analyses = analyze_answer_readiness(connection, crawl_run_id, settings)
+            save_answer_readiness(connection, crawl_run_id, answer_analyses)
+            faq_analyses = analyze_faq_coverage(connection, crawl_run_id, settings)
+            save_faq_coverage(connection, crawl_run_id, faq_analyses)
+            entity_analyses = analyze_entity_clarity(connection, crawl_run_id, settings)
+            save_entity_clarity(connection, crawl_run_id, entity_analyses)
+        except ArticleGenerationError as exc:
+            raise HTTPException(status_code=502, detail=f"Page analysis failed: {exc}")
+        finally:
+            clear_cache_for_run(crawl_run_id)
         evidence_analyses = analyze_evidence(connection, crawl_run_id)
         save_evidence_analysis(connection, crawl_run_id, evidence_analyses)
         ai_crawler_access = analyze_ai_crawler_access(connection, crawl_run_id)

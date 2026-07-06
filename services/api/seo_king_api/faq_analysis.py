@@ -1,9 +1,9 @@
 import json
 import re
 
-from .answer_analysis import question_headings
 from .audit import is_auditable_html_page, page_url
-from .content_analysis import load_json, normalize_text
+from .content_analysis import load_json
+from .llm_page_analysis import get_or_analyze
 
 
 EXPECTED_BY_PURPOSE = {
@@ -91,10 +91,6 @@ def schema_types(page) -> list[str]:
     return signals
 
 
-def has_faq_schema(page) -> bool:
-    return any("faqpage" in schema_type or schema_type == "faq" for schema_type in schema_types(page))
-
-
 def expected_questions_for(content_analysis) -> list[str]:
     if not content_analysis:
         return list(EXPECTED_BY_INTENT["informational"])
@@ -145,109 +141,19 @@ def is_near_duplicate_question(candidate_terms: set[str], existing_terms: set[st
     return overlap / min(len(candidate_terms), len(existing_terms)) > 0.5
 
 
-def coverage_text(page, headings: list[str]) -> str:
-    return normalize_text(
-        " ".join(
-            [
-                page["title"],
-                page["meta_description"],
-                " ".join(headings),
-                page["extracted_text"][:5000],
-            ]
-        )
-    )
-
-
-def covered_expected_questions(expected: list[str], text: str) -> list[str]:
-    covered = []
-    words = set(re.findall(r"[a-z][a-z0-9]{2,}", text))
-    for question in expected:
-        terms = question_terms(question)
-        if not terms:
-            continue
-        overlap = terms.intersection(words)
-        if len(overlap) >= max(1, min(2, len(terms))):
-            covered.append(question)
-    return covered
-
-
-def grade_for_faq_score(score: int) -> str:
-    if score >= 80:
-        return "strong"
-    if score >= 60:
-        return "good"
-    if score >= 40:
-        return "needs_work"
-    return "weak"
-
-
-def recommendations_for(score: int, missing: list[str], schema_present: bool, question_count: int) -> list[str]:
-    recommendations = []
-    if missing:
-        recommendations.append(f"Add answers for: {'; '.join(missing[:3])}.")
-    if question_count == 0:
-        recommendations.append("Add question-style headings that match real buyer or reader questions.")
-    if not schema_present and question_count >= 2:
-        recommendations.append("Consider adding FAQPage schema for visible FAQ content.")
-    if score >= 80:
-        recommendations.append("Keep FAQ answers concise and support them with proof or next steps.")
-    return recommendations
-
-
-def classify_faq_coverage(page, content_analysis) -> dict:
-    headings = question_headings(page)
-    expected = expected_questions_for(content_analysis)
-    text = coverage_text(page, headings)
-    covered = covered_expected_questions(expected, text)
-    missing = [question for question in expected if question not in covered]
-    schema_present = has_faq_schema(page)
-
-    score = 0
-    if expected:
-        score += round((len(covered) / len(expected)) * 45)
-    score += min(30, len(headings) * 10)
-    if schema_present:
-        score += 20
-    if schema_present and len(headings) >= 3:
-        score += 12
-    if "faq" in normalize_text(" ".join([page["title"], page["meta_description"]])):
-        score += 5
-    score = min(100, score)
-
-    evidence = [
-        f"Found {len(headings)} question-style heading(s).",
-        f"Covered {len(covered)} of {len(expected)} expected question(s).",
-        f"FAQ schema present: {'yes' if schema_present else 'no'}.",
-    ]
-
-    return {
-        "crawl_page_id": page["id"],
-        "url": page_url(page),
-        "faq_score": score,
-        "faq_grade": grade_for_faq_score(score),
-        "faq_schema_present": schema_present,
-        "question_count": len(headings),
-        "expected_questions": expected,
-        "covered_questions": covered,
-        "missing_questions": missing,
-        "evidence": evidence,
-        "recommendations": recommendations_for(score, missing, schema_present, len(headings)),
-    }
-
-
-def load_content_analysis_by_page(connection, crawl_run_id: int) -> dict[int, object]:
-    rows = connection.execute(
-        """
-        SELECT *
-        FROM page_content_analysis
-        WHERE crawl_run_id = ?
-        """,
+def analyze_faq_coverage(connection, crawl_run_id: int, settings) -> list[dict]:
+    crawl_run = connection.execute(
+        "SELECT * FROM crawl_runs WHERE id = ?",
         (crawl_run_id,),
-    ).fetchall()
-    return {row["crawl_page_id"]: row for row in rows}
-
-
-def analyze_faq_coverage(connection, crawl_run_id: int) -> list[dict]:
+    ).fetchone()
+    if crawl_run is None:
+        return []
+    project = connection.execute(
+        "SELECT * FROM projects WHERE id = ?",
+        (crawl_run["project_id"],),
+    ).fetchone()
+    if project is None:
+        return []
     pages = connection.execute(
         """
         SELECT *
@@ -257,12 +163,27 @@ def analyze_faq_coverage(connection, crawl_run_id: int) -> list[dict]:
         """,
         (crawl_run_id,),
     ).fetchall()
-    content_by_page = load_content_analysis_by_page(connection, crawl_run_id)
-    return [
-        classify_faq_coverage(page, content_by_page.get(page["id"]))
-        for page in pages
-        if is_auditable_html_page(page)
-    ]
+    analyses = []
+    for page in pages:
+        if not is_auditable_html_page(page):
+            continue
+        faq = get_or_analyze(crawl_run_id, page, project, settings)["faq"]
+        analyses.append(
+            {
+                "crawl_page_id": page["id"],
+                "url": page_url(page),
+                "faq_score": int(faq.get("faq_score") or 0),
+                "faq_grade": str(faq.get("faq_grade") or "weak"),
+                "faq_schema_present": bool(faq.get("faq_schema_present", False)),
+                "question_count": int(faq.get("question_count") or 0),
+                "expected_questions": [str(item) for item in faq.get("expected_questions") or []],
+                "covered_questions": [str(item) for item in faq.get("covered_questions") or []],
+                "missing_questions": [str(item) for item in faq.get("missing_questions") or []],
+                "evidence": [str(item) for item in faq.get("evidence") or []],
+                "recommendations": [str(item) for item in faq.get("recommendations") or []],
+            }
+        )
+    return analyses
 
 
 def save_faq_coverage(connection, crawl_run_id: int, analyses: list[dict]) -> None:

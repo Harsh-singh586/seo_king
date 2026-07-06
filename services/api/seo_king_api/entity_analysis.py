@@ -1,12 +1,10 @@
 import json
-import re
-from collections import Counter
 from urllib.parse import urlparse
 
 from .audit import is_auditable_html_page, page_url
 from .content_analysis import load_json, normalize_text
 from .database import split_lines
-from .faq_analysis import schema_types
+from .llm_page_analysis import get_or_analyze
 
 
 STOP_WORDS = {
@@ -51,15 +49,6 @@ def page_text(page) -> str:
     )
 
 
-def visible_topic_terms(page, limit: int = 10) -> list[str]:
-    words = [
-        word
-        for word in re.findall(r"[a-z][a-z0-9]{2,}", page_text(page))
-        if word not in STOP_WORDS and len(word) >= 4
-    ]
-    return [word for word, _ in Counter(words).most_common(limit)]
-
-
 def matched_values(values: list[str], text: str) -> list[str]:
     return [value for value in values if value.lower() in text]
 
@@ -84,109 +73,7 @@ def expected_entities(project, content_analysis) -> list[str]:
     return unique
 
 
-def primary_entity_for(page, project, content_analysis, services: list[str], locations: list[str]) -> str:
-    if services:
-        return services[0]
-    if locations:
-        return locations[0]
-    if content_analysis and content_analysis["primary_topic"]:
-        return content_analysis["primary_topic"]
-    return brand_terms(project)[0]
-
-
-def grade_for_entity_score(score: int) -> str:
-    if score >= 80:
-        return "strong"
-    if score >= 60:
-        return "good"
-    if score >= 40:
-        return "needs_work"
-    return "weak"
-
-
-def recommendations_for(
-    score: int,
-    missing_entities: list[str],
-    services: list[str],
-    locations: list[str],
-    schema: list[str],
-) -> list[str]:
-    recommendations = []
-    if missing_entities:
-        recommendations.append(f"Clarify these expected entities: {'; '.join(missing_entities[:3])}.")
-    if not services:
-        recommendations.append("Mention the relevant service or product in headings and body copy.")
-    if not locations:
-        recommendations.append("Mention target locations on local-intent pages where relevant.")
-    if not schema:
-        recommendations.append("Add relevant structured data so entities are easier to identify.")
-    if score >= 80:
-        recommendations.append("Keep entity mentions specific and reinforce them with proof, examples, and links.")
-    return recommendations
-
-
-def load_content_analysis_by_page(connection, crawl_run_id: int) -> dict[int, object]:
-    rows = connection.execute(
-        """
-        SELECT *
-        FROM page_content_analysis
-        WHERE crawl_run_id = ?
-        """,
-        (crawl_run_id,),
-    ).fetchall()
-    return {row["crawl_page_id"]: row for row in rows}
-
-
-def classify_entity_clarity(page, project, content_analysis) -> dict:
-    text = page_text(page)
-    services = matched_values(split_lines(project["services"]), text)
-    locations = matched_values(split_lines(project["target_locations"]), text)
-    brand_matches = matched_values(brand_terms(project), text)
-    schema = schema_types(page)
-    topic_terms = visible_topic_terms(page)
-    expected = expected_entities(project, content_analysis)
-    matched_expected = matched_values(expected, text)
-    missing_entities = [entity for entity in expected if entity not in matched_expected]
-
-    score = 0
-    if expected:
-        score += round((len(matched_expected) / len(expected)) * 35)
-    if services:
-        score += 20
-    if locations:
-        score += 15
-    if brand_matches:
-        score += 10
-    if schema:
-        score += 10
-    if len(topic_terms) >= 6:
-        score += 10
-    score = min(100, score)
-
-    evidence = [
-        f"Matched {len(services)} service/entity term(s).",
-        f"Matched {len(locations)} location term(s).",
-        f"Found {len(schema)} schema type signal(s).",
-        f"Extracted {len(topic_terms)} recurring topic term(s).",
-    ]
-
-    return {
-        "crawl_page_id": page["id"],
-        "url": page_url(page),
-        "entity_score": score,
-        "entity_grade": grade_for_entity_score(score),
-        "primary_entity": primary_entity_for(page, project, content_analysis, services, locations),
-        "matched_services": services,
-        "matched_locations": locations,
-        "schema_types": schema[:8],
-        "topic_terms": topic_terms,
-        "missing_entities": missing_entities,
-        "evidence": evidence,
-        "recommendations": recommendations_for(score, missing_entities, services, locations, schema),
-    }
-
-
-def analyze_entity_clarity(connection, crawl_run_id: int) -> list[dict]:
+def analyze_entity_clarity(connection, crawl_run_id: int, settings) -> list[dict]:
     crawl_run = connection.execute(
         "SELECT * FROM crawl_runs WHERE id = ?",
         (crawl_run_id,),
@@ -208,12 +95,28 @@ def analyze_entity_clarity(connection, crawl_run_id: int) -> list[dict]:
         """,
         (crawl_run_id,),
     ).fetchall()
-    content_by_page = load_content_analysis_by_page(connection, crawl_run_id)
-    return [
-        classify_entity_clarity(page, project, content_by_page.get(page["id"]))
-        for page in pages
-        if is_auditable_html_page(page)
-    ]
+    analyses = []
+    for page in pages:
+        if not is_auditable_html_page(page):
+            continue
+        entity = get_or_analyze(crawl_run_id, page, project, settings)["entity"]
+        analyses.append(
+            {
+                "crawl_page_id": page["id"],
+                "url": page_url(page),
+                "entity_score": int(entity.get("entity_score") or 0),
+                "entity_grade": str(entity.get("entity_grade") or "weak"),
+                "primary_entity": str(entity.get("primary_entity") or ""),
+                "matched_services": [str(item) for item in entity.get("matched_services") or []],
+                "matched_locations": [str(item) for item in entity.get("matched_locations") or []],
+                "schema_types": [str(item) for item in entity.get("schema_types") or []][:8],
+                "topic_terms": [str(item) for item in entity.get("topic_terms") or []],
+                "missing_entities": [str(item) for item in entity.get("missing_entities") or []],
+                "evidence": [str(item) for item in entity.get("evidence") or []],
+                "recommendations": [str(item) for item in entity.get("recommendations") or []],
+            }
+        )
+    return analyses
 
 
 def save_entity_clarity(connection, crawl_run_id: int, analyses: list[dict]) -> None:
