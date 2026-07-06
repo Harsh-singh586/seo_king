@@ -529,9 +529,8 @@ const navItems = [
 // they show the same workspace as Dashboard. Graph and Reports each have
 // their own dedicated view. The rest map to epics that are still
 // Backlog/parked and have no dedicated view built yet.
-const BUILT_SECTIONS = new Set(["Dashboard", "Audit", "Opportunities", "Graph", "Reports"]);
+const BUILT_SECTIONS = new Set(["Dashboard", "Audit", "Opportunities", "Content", "Graph", "Reports"]);
 const UNBUILT_SECTION_NOTES: Record<string, string> = {
-  Content: "Content Brief Studio (SEO-8) is built, but has no dedicated page yet - generate briefs from the Task Board on the Opportunities tab.",
   Backlinks: "Backlink and authority radar (SEO-9) is parked - see the SEO-91 spike findings in the decision log.",
   Settings: "No settings UI is scoped yet. Local configuration currently lives in the .env file."
 };
@@ -844,6 +843,7 @@ function App() {
   const showOpportunities = activeSection === "Dashboard" || activeSection === "Opportunities";
   const showGraph = activeSection === "Graph";
   const showReports = activeSection === "Reports";
+  const showContent = activeSection === "Content";
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -973,6 +973,26 @@ function App() {
       window.history.replaceState({}, "", window.location.pathname);
     }
   }, []);
+
+  useEffect(() => {
+    if (activeSection !== "Content" || selectedProjectId == null) return;
+    const projectTasks = tasks[selectedProjectId] ?? [];
+    const missing = projectTasks.filter((task) => !(task.id in articles));
+    if (!missing.length) return;
+    let cancelled = false;
+    Promise.all(
+      missing.map(async (task) => [task.id, await fetchTaskArticle(task.id)] as const)
+    ).then((entries) => {
+      if (cancelled) return;
+      const found = entries.filter((entry): entry is [number, GeneratedArticle] => Boolean(entry[1]));
+      if (found.length) {
+        setArticles((current) => ({ ...current, ...Object.fromEntries(found) }));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeSection, selectedProjectId, tasks, articles]);
 
   async function loadCrawlData(items: Project[]) {
     const runEntries = await Promise.all(
@@ -2701,6 +2721,81 @@ function App() {
                     </div>
                   ) : showReports ? (
                     <p className="empty-state">No report data yet.</p>
+                  ) : null}
+                  {showContent ? (
+                    <div className="generated-content">
+                      <div className="section-label">
+                        <strong>Generated Content</strong>
+                        <span>{(tasks[project.id] ?? []).filter((task) => articles[task.id]).length}</span>
+                      </div>
+                      {(tasks[project.id] ?? []).filter((task) => articles[task.id]).length ? (
+                        (tasks[project.id] ?? [])
+                          .filter((task) => articles[task.id])
+                          .map((task) => {
+                            const article = articles[task.id];
+                            const expandKey = `article-${task.id}`;
+                            return (
+                              <article className="content-card" key={task.id}>
+                                <div className="section-label">
+                                  <strong>{article.meta_title || task.title}</strong>
+                                  <span className="brief-actions">
+                                    <select
+                                      value={article.status}
+                                      onChange={(event) =>
+                                        handleUpdateArticleStatus(task.id, article.id, event.target.value)
+                                      }
+                                    >
+                                      {ARTICLE_STATUSES.map((status) => (
+                                        <option key={status} value={status}>
+                                          {ARTICLE_STATUS_LABELS[status]}
+                                        </option>
+                                      ))}
+                                    </select>
+                                    <a className="brief-export" href={`/api/tasks/${task.id}/article.md`}>
+                                      Export Markdown
+                                    </a>
+                                  </span>
+                                </div>
+                                {article.meta_title ? (
+                                  <div className="meta-tags">
+                                    <p>
+                                      <strong>Meta title:</strong> {article.meta_title}{" "}
+                                      <small>({article.meta_title.length} chars)</small>
+                                    </p>
+                                    <p>
+                                      <strong>Meta description:</strong> {article.meta_description}{" "}
+                                      <small>({article.meta_description.length} chars)</small>
+                                    </p>
+                                  </div>
+                                ) : null}
+                                <button
+                                  className="more-link"
+                                  onClick={() => toggleSection(expandKey)}
+                                  type="button"
+                                >
+                                  {expandedSections[expandKey] ? "Hide full article" : "View full article"}
+                                </button>
+                                {expandedSections[expandKey] ? (
+                                  <div className="generated-article">
+                                    <pre className="article-text">{article.article_markdown}</pre>
+                                    {article.schema_markup ? (
+                                      <details className="schema-markup">
+                                        <summary>Schema markup (paste into page &lt;head&gt;)</summary>
+                                        <pre className="article-text">{article.schema_markup}</pre>
+                                      </details>
+                                    ) : null}
+                                  </div>
+                                ) : null}
+                              </article>
+                            );
+                          })
+                      ) : (
+                        <p className="empty-state">
+                          No content generated yet for this project - generate a brief and article from a task
+                          on the Opportunities tab.
+                        </p>
+                      )}
+                    </div>
                   ) : null}
                   {showAudit ? (
                     <>

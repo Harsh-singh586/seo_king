@@ -292,6 +292,10 @@ h2 {
   align-items: start;
 }
 
+.project-columns:has(> :only-child) {
+  grid-template-columns: 1fr;
+}
+
 .project-col-left,
 .project-col-right {
   display: grid;
@@ -1701,6 +1705,22 @@ h2 {
   display: grid;
   gap: 8px;
   padding-top: 10px;
+}
+
+.generated-content {
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: 10px;
+  padding-top: 10px;
+}
+
+.content-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  padding: 12px;
+  display: grid;
+  gap: 8px;
 }
 
 .report-line {
