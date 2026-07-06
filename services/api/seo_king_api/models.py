@@ -77,7 +77,7 @@ class CrawlPage(BaseModel):
     image_alt_text: list[str]
     image_count: int
     images_missing_alt_count: int
-    json_ld: list[str]
+    json_ld: list[dict]
     open_graph: dict[str, str]
     extracted_text: str
     word_count: int

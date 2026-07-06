@@ -74,7 +74,7 @@ type CrawlPage = {
   internal_links: string[];
   external_links: string[];
   image_alt_text: string[];
-  json_ld: string[];
+  json_ld: Record<string, unknown>[];
   open_graph: Record<string, string>;
   extracted_text: string;
   word_count: number;

@@ -70,7 +70,7 @@ class ExtractedPage:
     image_alt_text: list[str] = field(default_factory=list)
     image_count: int = 0
     images_missing_alt_count: int = 0
-    json_ld: list[str] = field(default_factory=list)
+    json_ld: list[dict] = field(default_factory=list)
     open_graph: dict[str, str] = field(default_factory=dict)
     extracted_text: str = ""
     word_count: int = 0
@@ -157,7 +157,7 @@ class SeoHtmlParser(HTMLParser):
             if self.current_script_type == "application/ld+json":
                 script = clean_text(" ".join(self.current_script_parts))
                 if script:
-                    self.page.json_ld.append(script)
+                    self.page.json_ld.extend(parse_json_ld_block(script))
             self.current_script_type = ""
             self.current_script_parts = []
 
@@ -193,6 +193,31 @@ class SeoHtmlParser(HTMLParser):
 
 def clean_text(value: str) -> str:
     return re.sub(r"\s+", " ", value).strip()
+
+
+def parse_json_ld_block(raw: str) -> list[dict]:
+    # A single <script type="application/ld+json"> tag's body can be one
+    # object, an array of objects, or one object wrapping several typed
+    # entities under "@graph" (e.g. Service + BreadcrumbList + FAQPage all
+    # sharing one script tag) - callers checking a flat list of dicts for
+    # "@type" need every one of these shapes flattened to that same shape,
+    # or entities nested under @graph are silently invisible to them.
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError:
+        return []
+
+    items = parsed if isinstance(parsed, list) else [parsed]
+    flattened: list[dict] = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        graph = item.get("@graph")
+        if isinstance(graph, list):
+            flattened.extend(entry for entry in graph if isinstance(entry, dict))
+        else:
+            flattened.append(item)
+    return flattened
 
 
 def normalize_start_url(value: str) -> str:
