@@ -142,6 +142,32 @@ h2 {
   text-decoration: none;
 }
 
+.project-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.project-switch-item {
+  min-height: 34px;
+  border: 1px solid #dfe7e9;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #3a4a4f;
+  padding: 0 14px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.project-switch-item.active,
+.project-switch-item:hover {
+  background: #2f7d79;
+  border-color: #2f7d79;
+  color: #ffffff;
+}
+
 .metrics-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));

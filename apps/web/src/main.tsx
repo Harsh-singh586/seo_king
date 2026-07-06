@@ -514,6 +514,7 @@ type CrawlForm = {
 };
 
 const navItems = [
+  { label: "Projects", icon: Globe2 },
   { label: "Dashboard", icon: Activity },
   { label: "Audit", icon: Search },
   { label: "Graph", icon: Network },
@@ -823,6 +824,7 @@ function App() {
   const [reports, setReports] = useState<Record<number, ProjectReport | null>>({});
   const [crawlingProjectId, setCrawlingProjectId] = useState<number | null>(null);
   const [activeSection, setActiveSection] = useState<string>("Dashboard");
+  const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
   const showAudit = activeSection === "Dashboard" || activeSection === "Audit";
   const showOpportunities = activeSection === "Dashboard" || activeSection === "Opportunities";
   const showGraph = activeSection === "Graph";
@@ -831,22 +833,26 @@ function App() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Scoped to the single selected project (not all projects) - the metrics
+  // grid shows data for whichever project the project-selector navbar has
+  // chosen, not an aggregate across every saved project.
   const latestRuns = useMemo(
-    () => Object.values(crawlRuns).flatMap((runs) => runs.slice(0, 1)),
-    [crawlRuns]
+    () => (selectedProjectId != null ? (crawlRuns[selectedProjectId] ?? []).slice(0, 1) : []),
+    [crawlRuns, selectedProjectId]
   );
-  const latestSummaries = useMemo(
-    () => Object.values(auditSummaries).filter((summary): summary is AuditSummary => Boolean(summary)),
-    [auditSummaries]
-  );
+  const latestSummaries = useMemo(() => {
+    if (selectedProjectId == null) return [];
+    const summary = auditSummaries[selectedProjectId];
+    return summary ? [summary] : [];
+  }, [auditSummaries, selectedProjectId]);
   const averageAuditScore = useMemo(() => {
     if (!latestSummaries.length) return "n/a";
     const total = latestSummaries.reduce((sum, summary) => sum + summary.overall_score, 0);
     return String(Math.round(total / latestSummaries.length));
   }, [latestSummaries]);
   const latestAnswerAnalyses = useMemo(
-    () => Object.values(answerAnalyses).flat(),
-    [answerAnalyses]
+    () => (selectedProjectId != null ? answerAnalyses[selectedProjectId] ?? [] : []),
+    [answerAnalyses, selectedProjectId]
   );
   const averageAnswerScore = useMemo(() => {
     if (!latestAnswerAnalyses.length) return "n/a";
@@ -854,8 +860,8 @@ function App() {
     return String(Math.round(total / latestAnswerAnalyses.length));
   }, [latestAnswerAnalyses]);
   const latestFaqAnalyses = useMemo(
-    () => Object.values(faqAnalyses).flat(),
-    [faqAnalyses]
+    () => (selectedProjectId != null ? faqAnalyses[selectedProjectId] ?? [] : []),
+    [faqAnalyses, selectedProjectId]
   );
   const averageFaqScore = useMemo(() => {
     if (!latestFaqAnalyses.length) return "n/a";
@@ -863,8 +869,8 @@ function App() {
     return String(Math.round(total / latestFaqAnalyses.length));
   }, [latestFaqAnalyses]);
   const latestEntityAnalyses = useMemo(
-    () => Object.values(entityAnalyses).flat(),
-    [entityAnalyses]
+    () => (selectedProjectId != null ? entityAnalyses[selectedProjectId] ?? [] : []),
+    [entityAnalyses, selectedProjectId]
   );
   const averageEntityScore = useMemo(() => {
     if (!latestEntityAnalyses.length) return "n/a";
@@ -872,8 +878,8 @@ function App() {
     return String(Math.round(total / latestEntityAnalyses.length));
   }, [latestEntityAnalyses]);
   const latestEvidenceAnalyses = useMemo(
-    () => Object.values(evidenceAnalyses).flat(),
-    [evidenceAnalyses]
+    () => (selectedProjectId != null ? evidenceAnalyses[selectedProjectId] ?? [] : []),
+    [evidenceAnalyses, selectedProjectId]
   );
   const averageEvidenceScore = useMemo(() => {
     if (!latestEvidenceAnalyses.length) return "n/a";
@@ -883,8 +889,8 @@ function App() {
 
   const metrics = useMemo(
     () => [
-      { label: "Projects", value: String(projects.length) },
-      { label: "Latest Crawls", value: String(latestRuns.length) },
+      { label: "Total Projects", value: String(projects.length) },
+      { label: "Crawl Status", value: latestRuns[0]?.status ?? "n/a" },
       {
         label: "Pages Fetched",
         value: String(latestRuns.reduce((total, run) => total + run.pages_fetched, 0))
@@ -906,10 +912,23 @@ function App() {
     ]
   );
 
+  const selectedProject = useMemo(
+    () => projects.find((project) => project.id === selectedProjectId) ?? null,
+    [projects, selectedProjectId]
+  );
+  // The Projects tab manages/shows every saved project; every other tab
+  // scopes the same project-card rendering down to just the one selected
+  // via the project-switcher navbar, so all tab content updates together.
+  const visibleProjects = useMemo(
+    () => (activeSection === "Projects" ? projects : selectedProject ? [selectedProject] : []),
+    [activeSection, projects, selectedProject]
+  );
+
   useEffect(() => {
     fetchProjects()
       .then(async (items) => {
         setProjects(items);
+        setSelectedProjectId((current) => current ?? items[0]?.id ?? null);
         setCrawlForms(
           Object.fromEntries(items.map((project) => [project.id, { ...defaultCrawlForm }]))
         );
@@ -1075,6 +1094,7 @@ function App() {
 
       const project = (await response.json()) as Project;
       setProjects((current) => [project, ...current]);
+      setSelectedProjectId(project.id);
       setCrawlForms((current) => ({ ...current, [project.id]: { ...defaultCrawlForm } }));
       setForm(emptyForm);
     } catch (caught) {
@@ -1340,13 +1360,31 @@ function App() {
             <p className="eyebrow">Sprint 1</p>
             <h1>Local SEO Command Center</h1>
           </div>
-          <a className="primary-action" href="#new-project" onClick={() => setActiveSection("Dashboard")}>
+          <button className="primary-action" onClick={() => setActiveSection("Projects")} type="button">
             <Globe2 size={18} aria-hidden="true" />
             New Project
-          </a>
+          </button>
         </header>
 
-        {!BUILT_SECTIONS.has(activeSection) ? (
+        {activeSection !== "Projects" ? (
+          <nav className="project-switcher" aria-label="Select project">
+            {projects.map((project) => (
+              <button
+                className={project.id === selectedProjectId ? "project-switch-item active" : "project-switch-item"}
+                key={project.id}
+                onClick={() => setSelectedProjectId(project.id)}
+                type="button"
+              >
+                {project.name}
+              </button>
+            ))}
+            {!loading && projects.length === 0 ? (
+              <span className="empty-state">No projects yet - add one from the Projects tab.</span>
+            ) : null}
+          </nav>
+        ) : null}
+
+        {!BUILT_SECTIONS.has(activeSection) && activeSection !== "Projects" ? (
           <section className="workspace">
             <div className="panel">
               <div className="panel-heading">
@@ -1357,6 +1395,7 @@ function App() {
           </section>
         ) : (
           <>
+        {activeSection !== "Projects" ? (
         <section className="metrics-grid" aria-label="Project metrics">
           {metrics.map((metric) => (
             <article className="metric-card" key={metric.label}>
@@ -1365,8 +1404,10 @@ function App() {
             </article>
           ))}
         </section>
+        ) : null}
 
         <section className="workspace">
+          {activeSection === "Projects" ? (
           <div className="panel" id="new-project">
             <div className="panel-heading">
               <h2>New Project</h2>
@@ -1483,18 +1524,24 @@ function App() {
               </button>
             </form>
           </div>
+          ) : null}
 
           <div className="panel">
             <div className="panel-heading">
-              <h2>Saved Projects</h2>
-              <span>{loading ? "Loading" : `${projects.length} total`}</span>
+              <h2>{activeSection === "Projects" ? "Saved Projects" : selectedProject?.name ?? "Workspace"}</h2>
+              <span>
+                {activeSection === "Projects" ? (loading ? "Loading" : `${projects.length} total`) : null}
+              </span>
             </div>
             {loading ? <p className="empty-state">Loading local projects...</p> : null}
             {!loading && projects.length === 0 ? (
               <p className="empty-state">No projects yet. Add the first business to begin.</p>
             ) : null}
+            {!loading && projects.length > 0 && activeSection !== "Projects" && !selectedProject ? (
+              <p className="empty-state">Select a project above to view its workspace.</p>
+            ) : null}
             <div className="project-list">
-              {projects.map((project) => {
+              {visibleProjects.map((project) => {
                 const auditSummary = auditSummaries[project.id];
                 return (
                 <article className="project-card" key={project.id}>
@@ -1503,6 +1550,18 @@ function App() {
                     <a href={project.domain} target="_blank" rel="noreferrer">
                       {project.domain}
                     </a>
+                    {activeSection === "Projects" ? (
+                      <button
+                        className="brief-button"
+                        onClick={() => {
+                          setSelectedProjectId(project.id);
+                          setActiveSection("Dashboard");
+                        }}
+                        type="button"
+                      >
+                        View Workspace
+                      </button>
+                    ) : null}
                   </div>
                   {project.business_description ? <p>{project.business_description}</p> : null}
                   <dl className="project-meta">
