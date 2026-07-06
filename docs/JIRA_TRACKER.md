@@ -58,6 +58,8 @@ Build the local-only application shell: frontend, backend, database, settings, a
 | SEO-14 | Story | Add SQLite project database | P0 | Done |
 | SEO-15 | Task | Add local `.env` settings loader | P0 | Done |
 | SEO-16 | Task | Add developer run scripts | P1 | Done |
+| SEO-17 | Story | Add project switcher to scope dashboard views to one project | P2 | Done |
+| SEO-18 | Story | Redesign dashboard visual system (cards, sidebar, score/opportunity styling) | P2 | Done |
 
 Acceptance criteria:
 
@@ -66,6 +68,26 @@ Acceptance criteria:
 - SQLite database is created locally.
 - Secrets remain local and are not committed.
 - Project can store and retrieve at least one SEO project.
+- With more than one saved project, every dashboard tab (Dashboard/Audit/Graph/Reports) scopes
+  its metrics and content to a single project chosen via a project-switcher navbar, instead of
+  aggregating across every saved project - a dedicated Projects tab still manages/lists all of them.
+- The dashboard's visual system (sidebar, metric cards, score breakdown, audit finding tags,
+  opportunity impact/effort badges) follows a shared light theme with color-coded severity/impact
+  and health-status indicators, based on a redesign prototype the user supplied
+  (`seo-king-dashboard-redesign.html`).
+
+SEO-17/SEO-18 implementation notes: `SEO-17` added `selectedProjectId` state and a
+`project-switcher` navbar shown on every tab except Projects; `visibleProjects` scopes the
+existing per-project card rendering to just the selected project instead of mapping over all
+projects, so no new rendering logic was needed for the metrics/findings/opportunities views
+themselves - only the input list changed. `SEO-18` is CSS-plus-minimal-JSX: a design-token layer
+(`:root` custom properties for color/radius/shadow) replaced ~150 scattered hex literals across
+`styles.css`; three presentational-only JSX additions were needed since they render values that
+don't exist as CSS-derivable state - a `metric-dot` colored by score/status tier
+(`scoreTier`/`crawlStatusTier` helpers), category-score bars (`width: score%` from the same
+`category_scores` data previously shown as flat text chips), and a `project-columns` two-column
+grid splitting the project overview/findings (left) from the score breakdown (right). No fetch,
+state shape, or business logic changed.
 
 ### SEO-2: Business and Project Intake
 

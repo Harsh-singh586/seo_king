@@ -6,7 +6,6 @@ import {
   FileText,
   GitBranch,
   Globe2,
-  Gauge,
   ListChecks,
   Network,
   Search,
@@ -555,6 +554,21 @@ const defaultCrawlForm: CrawlForm = {
   max_depth: 2
 };
 
+function scoreTier(value: string): "green" | "amber" | "red" | null {
+  const score = Number(value);
+  if (Number.isNaN(score)) return null;
+  if (score >= 80) return "green";
+  if (score >= 50) return "amber";
+  return "red";
+}
+
+function crawlStatusTier(status: string | undefined): "green" | "amber" | "red" | null {
+  if (!status) return null;
+  if (status === "completed") return "green";
+  if (status === "failed" || status === "error") return "red";
+  return "amber";
+}
+
 function splitTextarea(value: string) {
   return value
     .split("\n")
@@ -823,6 +837,7 @@ function App() {
   const [graphTypeFilters, setGraphTypeFilters] = useState<Record<number, Record<string, boolean>>>({});
   const [reports, setReports] = useState<Record<number, ProjectReport | null>>({});
   const [crawlingProjectId, setCrawlingProjectId] = useState<number | null>(null);
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
   const [activeSection, setActiveSection] = useState<string>("Dashboard");
   const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
   const showAudit = activeSection === "Dashboard" || activeSection === "Audit";
@@ -889,17 +904,18 @@ function App() {
 
   const metrics = useMemo(
     () => [
-      { label: "Total Projects", value: String(projects.length) },
-      { label: "Crawl Status", value: latestRuns[0]?.status ?? "n/a" },
+      { label: "Total Projects", value: String(projects.length), tier: null },
+      { label: "Crawl Status", value: latestRuns[0]?.status ?? "n/a", tier: crawlStatusTier(latestRuns[0]?.status) },
       {
         label: "Pages Fetched",
-        value: String(latestRuns.reduce((total, run) => total + run.pages_fetched, 0))
+        value: String(latestRuns.reduce((total, run) => total + run.pages_fetched, 0)),
+        tier: null
       },
-      { label: "Audit Score", value: averageAuditScore },
-      { label: "Answer Score", value: averageAnswerScore },
-      { label: "FAQ Score", value: averageFaqScore },
-      { label: "Entity Score", value: averageEntityScore },
-      { label: "Evidence Score", value: averageEvidenceScore }
+      { label: "Audit Score", value: averageAuditScore, tier: scoreTier(averageAuditScore) },
+      { label: "Answer Score", value: averageAnswerScore, tier: scoreTier(averageAnswerScore) },
+      { label: "FAQ Score", value: averageFaqScore, tier: scoreTier(averageFaqScore) },
+      { label: "Entity Score", value: averageEntityScore, tier: scoreTier(averageEntityScore) },
+      { label: "Evidence Score", value: averageEvidenceScore, tier: scoreTier(averageEvidenceScore) }
     ],
     [
       averageAnswerScore,
@@ -1326,6 +1342,10 @@ function App() {
     }
   }
 
+  function toggleSection(key: string) {
+    setExpandedSections((current) => ({ ...current, [key]: !current[key] }));
+  }
+
   return (
     <div className="app-shell">
       <aside className="sidebar" aria-label="Primary navigation">
@@ -1399,6 +1419,7 @@ function App() {
         <section className="metrics-grid" aria-label="Project metrics">
           {metrics.map((metric) => (
             <article className="metric-card" key={metric.label}>
+              {metric.tier ? <span className={`metric-dot ${metric.tier}`} aria-hidden="true" /> : null}
               <span>{metric.label}</span>
               <strong>{metric.value}</strong>
             </article>
@@ -1545,7 +1566,9 @@ function App() {
                 const auditSummary = auditSummaries[project.id];
                 return (
                 <article className="project-card" key={project.id}>
-                  <div>
+                <div className="project-columns">
+                <div className="project-col-left">
+                  <div className="project-card-header">
                     <h3>{project.name}</h3>
                     <a href={project.domain} target="_blank" rel="noreferrer">
                       {project.domain}
@@ -1716,46 +1739,16 @@ function App() {
                       <span>{crawlRuns[project.id][0].pages_errored} errors</span>
                     </div>
                   ) : null}
-                  {showAudit ? (
-                    <>
-                  {auditSummary ? (
-                    <div className="score-panel">
-                      <div className="score-main">
-                        <div className="score-ring" data-grade={auditSummary.grade}>
-                          <Gauge size={18} aria-hidden="true" />
-                          <strong>{auditSummary.overall_score}</strong>
-                        </div>
-                        <div>
-                          <span>Audit Score</span>
-                          <strong>Grade {auditSummary.grade}</strong>
-                          <small>
-                            {auditSummary.finding_count} finding(s), {auditSummary.penalty} penalty point(s)
-                          </small>
-                        </div>
-                      </div>
-                      {auditSummary.top_evidence[0] ? (
-                        <p>{auditSummary.top_evidence[0].severity}: {auditSummary.top_evidence[0].title}</p>
-                      ) : (
-                        <p>No scored issues found in the latest crawl.</p>
-                      )}
-                      {auditSummary.category_scores.length ? (
-                        <div className="category-score-list">
-                          {auditSummary.category_scores.slice(0, 4).map((categoryScore) => (
-                            <span key={categoryScore.category}>
-                              {categoryScore.category} {categoryScore.score}
-                            </span>
-                          ))}
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : null}
-                  {auditFindings[project.id]?.length ? (
+                  {showAudit && auditFindings[project.id]?.length ? (
                     <div className="audit-findings">
                       <div className="section-label">
                         <strong>Audit Findings</strong>
                         <span>{auditFindings[project.id].length}</span>
                       </div>
-                      {auditFindings[project.id].slice(0, 4).map((finding) => (
+                      {(expandedSections[`findings-${project.id}`]
+                        ? auditFindings[project.id]
+                        : auditFindings[project.id].slice(0, 8)
+                      ).map((finding) => (
                         <article className="finding-row" data-severity={finding.severity} key={finding.id}>
                           <div>
                             <span>{finding.severity}</span>
@@ -1765,17 +1758,101 @@ function App() {
                           <small>{finding.recommendation}</small>
                         </article>
                       ))}
+                      {auditFindings[project.id].length > 8 ? (
+                        <button
+                          className="more-link"
+                          onClick={() => toggleSection(`findings-${project.id}`)}
+                          type="button"
+                        >
+                          {expandedSections[`findings-${project.id}`]
+                            ? "Show fewer findings"
+                            : `+${auditFindings[project.id].length - 8} more findings`}
+                        </button>
+                      ) : null}
                     </div>
-                  ) : crawlRuns[project.id]?.[0] ? (
+                  ) : showAudit && crawlRuns[project.id]?.[0] ? (
                     <p className="empty-state">No audit findings for the latest crawl.</p>
                   ) : null}
+                </div>
+                {showAudit || showOpportunities ? (
+                  <div className="project-col-right">
+                    {showAudit && auditSummary ? (
+                      <div className="score-panel">
+                        <div className="score-main">
+                          <div className="score-ring" data-grade={auditSummary.grade}>
+                            <strong>{auditSummary.overall_score}</strong>
+                            <span className="grade-badge">Grade {auditSummary.grade}</span>
+                          </div>
+                        </div>
+                        <small>
+                          {auditSummary.finding_count} finding(s), {auditSummary.penalty} penalty point(s)
+                        </small>
+                        {auditSummary.top_evidence[0] ? (
+                          <p>{auditSummary.top_evidence[0].severity}: {auditSummary.top_evidence[0].title}</p>
+                        ) : (
+                          <p>No scored issues found in the latest crawl.</p>
+                        )}
+                        {auditSummary.category_scores.length ? (
+                          <div className="category-score-bars">
+                            {auditSummary.category_scores.slice(0, 4).map((categoryScore) => (
+                              <div className="bar-row" key={categoryScore.category}>
+                                <div className="bar-top">
+                                  <span className="label">{categoryScore.category}</span>
+                                  <span className="value">{categoryScore.score}</span>
+                                </div>
+                                <div className="bar-track">
+                                  <div
+                                    className="bar-fill"
+                                    style={{ width: `${Math.max(0, Math.min(100, categoryScore.score))}%` }}
+                                  />
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    {showOpportunities && opportunities[project.id]?.length ? (
+                      <div className="opportunity-list">
+                        <div className="section-label">
+                          <strong>Top Opportunities</strong>
+                          <span>{opportunities[project.id].length}</span>
+                        </div>
+                        {opportunities[project.id].slice(0, 5).map((opportunity, index) => (
+                          <article
+                            className="opportunity-row"
+                            data-impact={opportunity.impact}
+                            key={`${opportunity.source_finding_type}-${opportunity.title}-${index}`}
+                          >
+                            <div>
+                              <span data-impact={opportunity.impact}>{opportunity.impact} impact</span>
+                              <span data-effort={opportunity.effort}>{opportunity.effort} effort</span>
+                              <span>{opportunity.category}</span>
+                            </div>
+                            <strong>{opportunity.title}</strong>
+                            <p>{opportunity.evidence}</p>
+                            {opportunity.target_url ? <small>{opportunity.target_url}</small> : null}
+                          </article>
+                        ))}
+                      </div>
+                    ) : showOpportunities && crawlRuns[project.id]?.[0] ? (
+                      <p className="empty-state">No opportunities found for the latest crawl.</p>
+                    ) : null}
+                  </div>
+                ) : null}
+                </div>
+                  {showAudit ? (
+                    <>
                   {contentAnalyses[project.id]?.length ? (
                     <div className="content-analysis">
                       <div className="section-label">
                         <strong>Content Intent</strong>
                         <span>{contentAnalyses[project.id].length}</span>
                       </div>
-                      {contentAnalyses[project.id].slice(0, 4).map((analysis) => (
+                      {(expandedSections[`content-${project.id}`]
+                        ? contentAnalyses[project.id]
+                        : contentAnalyses[project.id].slice(0, 4)
+                      ).map((analysis) => (
                         <article className="intent-row" key={analysis.id}>
                           <div>
                             <span>{analysis.page_purpose}</span>
@@ -1786,6 +1863,17 @@ function App() {
                           <small>{analysis.url}</small>
                         </article>
                       ))}
+                      {contentAnalyses[project.id].length > 4 ? (
+                        <button
+                          className="more-link"
+                          onClick={() => toggleSection(`content-${project.id}`)}
+                          type="button"
+                        >
+                          {expandedSections[`content-${project.id}`]
+                            ? "Show fewer pages"
+                            : `+${contentAnalyses[project.id].length - 4} more pages`}
+                        </button>
+                      ) : null}
                     </div>
                   ) : null}
                   {answerAnalyses[project.id]?.length ? (
@@ -1794,7 +1882,10 @@ function App() {
                         <strong>Answer Readiness</strong>
                         <span>{answerAnalyses[project.id].length}</span>
                       </div>
-                      {answerAnalyses[project.id].slice(0, 4).map((analysis) => (
+                      {(expandedSections[`answer-${project.id}`]
+                        ? answerAnalyses[project.id]
+                        : answerAnalyses[project.id].slice(0, 4)
+                      ).map((analysis) => (
                         <article className="answer-row" data-grade={analysis.answer_grade} key={analysis.id}>
                           <div>
                             <span>{analysis.answer_score}</span>
@@ -1806,6 +1897,17 @@ function App() {
                           <small>{analysis.url}</small>
                         </article>
                       ))}
+                      {answerAnalyses[project.id].length > 4 ? (
+                        <button
+                          className="more-link"
+                          onClick={() => toggleSection(`answer-${project.id}`)}
+                          type="button"
+                        >
+                          {expandedSections[`answer-${project.id}`]
+                            ? "Show fewer pages"
+                            : `+${answerAnalyses[project.id].length - 4} more pages`}
+                        </button>
+                      ) : null}
                     </div>
                   ) : null}
                   {faqAnalyses[project.id]?.length ? (
@@ -1814,7 +1916,10 @@ function App() {
                         <strong>FAQ Coverage</strong>
                         <span>{faqAnalyses[project.id].length}</span>
                       </div>
-                      {faqAnalyses[project.id].slice(0, 4).map((analysis) => (
+                      {(expandedSections[`faq-${project.id}`]
+                        ? faqAnalyses[project.id]
+                        : faqAnalyses[project.id].slice(0, 4)
+                      ).map((analysis) => (
                         <article className="faq-row" data-grade={analysis.faq_grade} key={analysis.id}>
                           <div>
                             <span>{analysis.faq_score}</span>
@@ -1829,6 +1934,17 @@ function App() {
                           <small>{analysis.url}</small>
                         </article>
                       ))}
+                      {faqAnalyses[project.id].length > 4 ? (
+                        <button
+                          className="more-link"
+                          onClick={() => toggleSection(`faq-${project.id}`)}
+                          type="button"
+                        >
+                          {expandedSections[`faq-${project.id}`]
+                            ? "Show fewer pages"
+                            : `+${faqAnalyses[project.id].length - 4} more pages`}
+                        </button>
+                      ) : null}
                     </div>
                   ) : null}
                   {entityAnalyses[project.id]?.length ? (
@@ -1837,7 +1953,10 @@ function App() {
                         <strong>Entity Clarity</strong>
                         <span>{entityAnalyses[project.id].length}</span>
                       </div>
-                      {entityAnalyses[project.id].slice(0, 4).map((analysis) => (
+                      {(expandedSections[`entity-${project.id}`]
+                        ? entityAnalyses[project.id]
+                        : entityAnalyses[project.id].slice(0, 4)
+                      ).map((analysis) => (
                         <article className="entity-row" data-grade={analysis.entity_grade} key={analysis.id}>
                           <div>
                             <span>{analysis.entity_score}</span>
@@ -1853,6 +1972,17 @@ function App() {
                           <small>{analysis.url}</small>
                         </article>
                       ))}
+                      {entityAnalyses[project.id].length > 4 ? (
+                        <button
+                          className="more-link"
+                          onClick={() => toggleSection(`entity-${project.id}`)}
+                          type="button"
+                        >
+                          {expandedSections[`entity-${project.id}`]
+                            ? "Show fewer pages"
+                            : `+${entityAnalyses[project.id].length - 4} more pages`}
+                        </button>
+                      ) : null}
                     </div>
                   ) : null}
                   {evidenceAnalyses[project.id]?.length ? (
@@ -1861,7 +1991,10 @@ function App() {
                         <strong>Evidence & Citations</strong>
                         <span>{evidenceAnalyses[project.id].length}</span>
                       </div>
-                      {evidenceAnalyses[project.id].slice(0, 4).map((analysis) => (
+                      {(expandedSections[`evidence-${project.id}`]
+                        ? evidenceAnalyses[project.id]
+                        : evidenceAnalyses[project.id].slice(0, 4)
+                      ).map((analysis) => (
                         <article className="evidence-row" data-grade={analysis.evidence_grade} key={analysis.id}>
                           <div>
                             <span>{analysis.evidence_score}</span>
@@ -1880,6 +2013,17 @@ function App() {
                           <small>{analysis.url}</small>
                         </article>
                       ))}
+                      {evidenceAnalyses[project.id].length > 4 ? (
+                        <button
+                          className="more-link"
+                          onClick={() => toggleSection(`evidence-${project.id}`)}
+                          type="button"
+                        >
+                          {expandedSections[`evidence-${project.id}`]
+                            ? "Show fewer pages"
+                            : `+${evidenceAnalyses[project.id].length - 4} more pages`}
+                        </button>
+                      ) : null}
                     </div>
                   ) : null}
                   {aiCrawlerAccess[project.id] ? (
@@ -2076,32 +2220,6 @@ function App() {
                       </p>
                     )}
                   </div>
-                  {opportunities[project.id]?.length ? (
-                    <div className="opportunity-list">
-                      <div className="section-label">
-                        <strong>Prioritized Opportunities</strong>
-                        <span>{opportunities[project.id].length}</span>
-                      </div>
-                      {opportunities[project.id].slice(0, 8).map((opportunity, index) => (
-                        <article
-                          className="opportunity-row"
-                          data-impact={opportunity.impact}
-                          key={`${opportunity.source_finding_type}-${opportunity.title}-${index}`}
-                        >
-                          <div>
-                            <span data-impact={opportunity.impact}>{opportunity.impact} impact</span>
-                            <span data-effort={opportunity.effort}>{opportunity.effort} effort</span>
-                            <span>{opportunity.category}</span>
-                          </div>
-                          <strong>{opportunity.title}</strong>
-                          <p>{opportunity.evidence}</p>
-                          {opportunity.target_url ? <small>{opportunity.target_url}</small> : null}
-                        </article>
-                      ))}
-                    </div>
-                  ) : crawlRuns[project.id]?.[0] ? (
-                    <p className="empty-state">No opportunities found for the latest crawl.</p>
-                  ) : null}
                   <div className="gsc-panel">
                     <div className="section-label">
                       <strong>Search Console Quick Wins</strong>
