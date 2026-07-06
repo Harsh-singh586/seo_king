@@ -14,7 +14,11 @@ build/
 *.tsbuildinfo
 graphify-out/
 graphify_seed.py
+AGENTS.md
+CLAUDE.md
 docs/
+seo-strategy-guide.md
+seo-king-dashboard-redesign.html
 .claude/settings.json
 data/*.db
 data/*.db-*
