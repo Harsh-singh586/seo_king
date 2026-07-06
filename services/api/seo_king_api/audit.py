@@ -261,12 +261,22 @@ def normalized_text(value: str) -> str:
 
 def find_duplicates(rows, field: str) -> dict[str, list]:
     groups: dict[str, list] = {}
+    seen_final_urls: dict[str, set[str]] = {}
     for page in rows:
         if not is_auditable_html_page(page):
             continue
         value = normalized_text(page[field])
         if not value:
             continue
+        # A page whose final_url (post-redirect) matches one already in this
+        # group is the same rendered page reached by a second request URL
+        # (e.g. /index.html redirecting to /) - not a second page that
+        # independently happens to share this title/description.
+        final_url = page["final_url"] or page["requested_url"]
+        seen = seen_final_urls.setdefault(value, set())
+        if final_url in seen:
+            continue
+        seen.add(final_url)
         groups.setdefault(value, []).append(page)
     return {value: pages for value, pages in groups.items() if len(pages) > 1}
 
