@@ -16,6 +16,7 @@ graphify-out/
 graphify_seed.py
 AGENTS.md
 CLAUDE.md
+.codex/
 docs/
 seo-strategy-guide.md
 seo-king-dashboard-redesign.html
